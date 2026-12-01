@@ -48,7 +48,12 @@ rollup --config rollup.config.ts --configPlugin typescript
 export default {
 	// 核心输入选项
 	external,
+<<<<<<< HEAD
 	input, // 有条件地需要
+=======
+	input, // conditionally required
+	jsx,
+>>>>>>> 75d9b2070b325d4b3280b4fcaceed11cb6902fa8
 	plugins,
 
 	// 进阶输入选项
@@ -72,6 +77,7 @@ export default {
 	experimentalCacheExpiry,
 	experimentalLogSideEffects,
 	experimentalMinChunkSize,
+	fs,
 	perf,
 
 	// 必需（可以是数组，用于描述多个输出）
@@ -116,6 +122,7 @@ export default {
 		sourcemapIgnoreList,
 		sourcemapPathTransform,
 		validate,
+		virtualDirname,
 
 		// 危险区域
 		amd,
@@ -125,6 +132,7 @@ export default {
 		freeze,
 		indent,
 		noConflict,
+		reexportProtoFromExternal,
 		sanitizeFileName,
 		strict,
 		systemNullSetters,
