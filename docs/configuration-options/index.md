@@ -382,7 +382,13 @@ export default {
 - `umd` – 通用模块定义规范，同时支持 `amd`，`cjs` 和 `iife`
 - `system` – SystemJS 模块加载器的原生格式（别名：`systemjs`）
 
+<<<<<<< HEAD
 ### output.globals {#output-globals}
+=======
+In browsers, all formats except ES modules and SystemJS resolve `import.meta.url` and emitted file URLs via the current script or the document base URL, so they depend on the document base URL. See [File URLs](../plugin-development/index.md#file-urls) for the resulting caveats.
+
+### output.globals
+>>>>>>> db34bb084860485319b8a2fc8a8c07afb1e22e95
 
 |  |  |
 | --: | :-- |
@@ -2871,7 +2877,13 @@ const element = angular.element;
 
 该选项用于决定是否收集打包执行耗时。当使用命令行或者配置文件时，将会展示与当前构建过程有关的详细指标。当在 [JavaScript API](../javascript-api/index.md) 中使用时，返回的 bundle 对象将包含额外的 `getTimings()` 函数，可以随时调用该函数来获取所有累计的指标。
 
+<<<<<<< HEAD
 `getTimings()` 函数返回以下对象形式：
+=======
+Note that plugin hook timings only include the synchronous time spent in a hook until it first yields to the event loop. Time spent in asynchronous hooks running in parallel is not attributed, as those timings would be misleading.
+
+`getTimings()` returns an object of the following form:
+>>>>>>> db34bb084860485319b8a2fc8a8c07afb1e22e95
 
 ```
 {

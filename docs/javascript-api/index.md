@@ -16,7 +16,34 @@ Rollup 提供了一个可从 Node.js 使用的 JavaScript API。你很少需要�
 
 完成 `bundle` 对象后，应调用 `bundle.close()`，这将通过 [`closeBundle`](../plugin-development/index.md#closebundle) 钩子让插件清理它们的外部进程或服务。
 
+<<<<<<< HEAD
 如果任一阶段发生错误，它将返回一个 Promise，该 Promise 被 reject 得到一个 Error，你可以通过它们的 `code` 属性来识别。除了 `code` 和 `message`，许多错误还有其他属性，你可以用于自定义报告，见 [`utils/logs.ts`](https://github.com/rollup/rollup/blob/master/src/utils/logs.ts) 以获取完整的错误和日志列表，以及它们的代码和属性。
+=======
+Unlike a configuration file, which can contain both input and output options in a single object, the JavaScript API [separates these options](../command-line-interface/index.md#differences-to-the-javascript-api). `rollup` ignores the configuration file’s `output` option. Pass input options to `rollup`, then pass a separate output options object to each call to `bundle.generate` or `bundle.write`.
+
+For example, to write a regular bundle and a minified bundle from an input that produces a single chunk, install `@rollup/plugin-terser` and use an [output plugin](../configuration-options/index.md#output-plugins) for the minified output only:
+
+```js twoslash
+import { rollup } from 'rollup';
+import terser from '@rollup/plugin-terser';
+
+const bundle = await rollup({ input: 'main.js' });
+try {
+	await bundle.write({ file: 'dist/bundle.js', format: 'es' });
+	await bundle.write({
+		file: 'dist/bundle.min.js',
+		format: 'es',
+		plugins: [terser()]
+	});
+} finally {
+	await bundle.close();
+}
+```
+
+For inputs that produce multiple chunks, use [`output.dir`](../configuration-options/index.md#output-dir) instead of `output.file`, with a different output directory for each version.
+
+If an error occurs at either stage, it will return a Promise rejected with an Error, which you can identify via their `code` property. Besides `code` and `message`, many errors have additional properties you can use for custom reporting, see [`utils/logs.ts`](https://github.com/rollup/rollup/blob/master/src/utils/logs.ts) for a complete list of errors and logs together with their codes and properties.
+>>>>>>> db34bb084860485319b8a2fc8a8c07afb1e22e95
 
 <!-- prettier-ignore-start -->
 ```javascript twoslash
@@ -334,7 +361,13 @@ const watchOptions = {
 
 ## 以编程方式加载配置文件 {#programmatically-loading-a-config-file}
 
+<<<<<<< HEAD
 rollup 通过一个单独的入口点公开了它用来在命令行界面中加载配置文件的工具函数，为加载配置提供帮助，此工具函数接收一个解析过的 `fileName` （文件路径）和可选的包含命令行参数的对象：
+=======
+In order to aid in generating such a config, rollup exposes the helper it uses to load config files in its command line interface via a separate entry-point. This helper receives a resolved `fileName` and optionally an object containing command line parameters.
+
+The `environment` option accepts a string or an array of strings in the same format as [`--environment`](../command-line-interface/index.md#environment-values). Rollup applies these settings to `process.env` before loading the config. The assignments persist after the call and are shared by concurrent loads. The config file itself is re-evaluated on every call, so its side effects run again. When loading a config without bundling it, Rollup reloads only the entry file (ESM or CommonJS); its dependencies still use Node's normal module caches.
+>>>>>>> db34bb084860485319b8a2fc8a8c07afb1e22e95
 
 ```js twoslash
 const { loadConfigFile } = require('rollup/loadConfigFile');
@@ -389,7 +422,18 @@ export default {
 };
 ```
 
+<<<<<<< HEAD
 ## 访问解析器 {#accessing-the-parser}
+=======
+## Warning and error properties
+
+When Rollup creates a warning or error that originates from a plugin, it adds two properties:
+
+- `plugin` is added by Rollup to designate which plugin caused the warning or error. Plugins do not need to set it themselves.
+- For warnings from plugins, `code` is always `PLUGIN_WARNING`. If a plugin sets a `code` to identify a specific warning, Rollup copies that code to `pluginCode`.
+
+## Accessing the parser
+>>>>>>> db34bb084860485319b8a2fc8a8c07afb1e22e95
 
 为了使用 Rollup 的解析器解析任意代码，插件可以使用 [`this.parse`](../plugin-development/index.md#this-parse) 。为了在 Rollup 构建的上下文之外使用这个功能，解析器也作为一个单独的导出项暴露出来。它的签名与 `this.parse` 相同：
 

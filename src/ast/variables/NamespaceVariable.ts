@@ -1,4 +1,9 @@
 import type { AstContext, default as Module } from '../../Module';
+import {
+	escapeExportName,
+	isNamespaceExportName,
+	unescapeExportName
+} from '../../utils/exportNames';
 import { stringifyObjectKeyIfNeeded } from '../../utils/identifierHelpers';
 import { getToStringTagValue, MERGE_NAMESPACES_VARIABLE } from '../../utils/interopHelpers';
 import type { RenderOptions } from '../../utils/renderHelpers';
@@ -9,9 +14,11 @@ import { INTERACTION_ASSIGNED, INTERACTION_CALLED } from '../NodeInteractions';
 import type { LiteralValueOrUnknown } from '../nodes/shared/Expression';
 import { deoptimizeInteraction, UnknownValue } from '../nodes/shared/Expression';
 import type IdentifierBase from '../nodes/shared/IdentifierBase';
+import type { NodeBase } from '../nodes/shared/Node';
 import type ChildScope from '../scopes/ChildScope';
 import type { EntityPathTracker, ObjectPath } from '../utils/PathTracker';
 import { SymbolToStringTag, UNKNOWN_PATH } from '../utils/PathTracker';
+import ExportDefaultVariable from './ExportDefaultVariable';
 import Variable from './Variable';
 
 export default class NamespaceVariable extends Variable {
@@ -34,6 +41,14 @@ export default class NamespaceVariable extends Variable {
 	addReference(identifier: IdentifierBase): void {
 		this.references.push(identifier);
 		this.name = identifier.name;
+		this.markReferencedFrom(identifier);
+	}
+
+	addUsedPlace(usedPlace: NodeBase): void {
+		super.addUsedPlace(usedPlace);
+		// This also covers accesses like `otherNamespace.namespace` that are
+		// resolved to this variable without an identifier reference
+		this.markReferencedFrom(usedPlace);
 	}
 
 	deoptimizeArgumentsOnInteractionAtPath(
@@ -44,10 +59,11 @@ export default class NamespaceVariable extends Variable {
 		if (path.length > 1 || (path.length === 1 && interaction.type === INTERACTION_CALLED)) {
 			const key = path[0];
 			if (typeof key === 'string') {
-				this.module
-					.getExportedVariablesByName()
-					.get(key)
-					?.deoptimizeArgumentsOnInteractionAtPath(interaction, path.slice(1), recursionTracker);
+				this.getMemberVariable(key)?.deoptimizeArgumentsOnInteractionAtPath(
+					interaction,
+					path.slice(1),
+					recursionTracker
+				);
 			} else {
 				deoptimizeInteraction(interaction);
 			}
@@ -58,7 +74,7 @@ export default class NamespaceVariable extends Variable {
 		if (path.length > 1) {
 			const key = path[0];
 			if (typeof key === 'string') {
-				this.module.getExportedVariablesByName().get(key)?.deoptimizePath(path.slice(1));
+				this.getMemberVariable(key)?.deoptimizePath(path.slice(1));
 			} else if (!this.areAllMembersDeoptimized) {
 				this.areAllMembersDeoptimized = true;
 				for (const variable of this.module.getExportedVariablesByName().values()) {
@@ -92,7 +108,7 @@ export default class NamespaceVariable extends Variable {
 		if (typeof key !== 'string') {
 			return true;
 		}
-		const memberVariable = this.module.getExportedVariablesByName().get(key);
+		const memberVariable = this.getMemberVariable(key);
 		return (
 			!memberVariable ||
 			memberVariable.hasEffectsOnInteractionAtPath(path.slice(1), interaction, context)
@@ -108,7 +124,7 @@ export default class NamespaceVariable extends Variable {
 		if (path.length > 0) {
 			const [name, ...remainingPath] = path;
 			if (typeof name === 'string') {
-				const variable = this.module.getExportedVariablesByName().get(name);
+				const variable = this.getMemberVariable(name);
 				if (variable) {
 					this.context.includeVariableInModule(variable, remainingPath, context);
 				} else {
@@ -127,7 +143,7 @@ export default class NamespaceVariable extends Variable {
 		}
 	}
 
-	renderBlock(options: RenderOptions): string {
+	renderBlock(options: RenderOptions, isHoisted: boolean): string {
 		const {
 			exportNamesByVariable,
 			format,
@@ -138,18 +154,26 @@ export default class NamespaceVariable extends Variable {
 		} = options;
 		const memberVariables = this.module.getExportedVariablesByName();
 		const members: [key: string | null, value: string][] = [...memberVariables.entries()]
-			.filter(([name, variable]) => !name.startsWith('*') && variable.included)
+			.filter(([name, variable]) => !isNamespaceExportName(name) && variable.included)
 			.map(([name, variable]) => {
-				if (this.referencedEarly || variable.isReassigned || variable === this) {
+				const key = unescapeExportName(name);
+				if (
+					isHoisted ||
+					variable.isReassigned ||
+					variable === this ||
+					(variable.module &&
+						!variable.module.info.isExternal &&
+						variable.module.execIndex > this.module.execIndex)
+				) {
 					return [
 						null,
-						`get ${stringifyObjectKeyIfNeeded(name)}${_}()${_}{${_}return ${variable.getName(
+						`get ${stringifyObjectKeyIfNeeded(key)}${_}()${_}{${_}return ${variable.getName(
 							getPropertyAccess
 						)}${s}${_}}`
 					];
 				}
 
-				return [name, variable.getName(getPropertyAccess)];
+				return [key, variable.getName(getPropertyAccess)];
 			});
 		members.unshift([null, `__proto__:${_}null`]);
 
@@ -183,19 +207,45 @@ export default class NamespaceVariable extends Variable {
 		return output;
 	}
 
-	renderFirst(): boolean {
+	getIncludedMemberNamespaces(): NamespaceVariable[] {
+		const memberNamespaces: NamespaceVariable[] = [];
+		for (const variable of this.module.getExportedVariablesByName().values()) {
+			if (!variable.included) continue;
+			const namespace =
+				variable instanceof ExportDefaultVariable
+					? variable.getOriginalNamespaceVariable()
+					: variable;
+			if (namespace instanceof NamespaceVariable && namespace !== this) {
+				memberNamespaces.push(namespace);
+			}
+		}
+		return memberNamespaces;
+	}
+
+	getMergedNamespaces(): readonly Variable[] {
+		return this.mergedNamespaces;
+	}
+
+	/**
+	 * Whether code that runs before the end of this module can access the
+	 * namespace object. The chunk decides if it can actually be created early.
+	 */
+	isReferencedEarly(): boolean {
 		return this.referencedEarly;
 	}
 
 	setMergedNamespaces(mergedNamespaces: readonly Variable[]): void {
 		this.mergedNamespaces = mergedNamespaces;
-		const moduleExecIndex = this.context.getModuleExecIndex();
-		for (const identifier of this.references) {
-			const { context } = identifier.scope;
-			if (context.getModuleExecIndex() <= moduleExecIndex) {
-				this.referencedEarly = true;
-				break;
-			}
+	}
+
+	private getMemberVariable(name: string): Variable | undefined {
+		return this.module.getExportedVariablesByName().get(escapeExportName(name));
+	}
+
+	private markReferencedFrom(node: NodeBase): void {
+		// Module execution order is known once references are bound
+		if (node.scope.context.getModuleExecIndex() <= this.context.getModuleExecIndex()) {
+			this.referencedEarly = true;
 		}
 	}
 
