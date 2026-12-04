@@ -140,7 +140,7 @@ export default defineConfig({
 					},
 					{
 						link: '/security/',
-						text: 'Security'
+						text: '安全'
 					},
 					{
 						link: '/migration/',

@@ -311,13 +311,9 @@ export default function () {
 }
 ```
 
-<<<<<<< HEAD
-Rollup 将使用动态导入创建一个仅在需要时加载的单独块。为了让 Rollup 知道在哪里放置第二个块，我们不使用 `--file` 选项，而是使用 `--dir` 选项设置一个输出文件夹：
-=======
-Note that Rollup only creates chunks for dynamic imports whose argument is a static string. If the argument is a dynamic expression, e.g. ``import(`./locales/${language}.js`)``, Rollup cannot know which files might be loaded; unless a plugin resolves the import via the [`resolveDynamicImport`](../plugin-development/index.md#resolvedynamicimport) hook, it is treated as external without a warning and left in the output, so no chunks are generated for those files. To bundle dynamic imports with variables, use [@rollup/plugin-dynamic-import-vars](https://github.com/rollup/plugins/tree/master/packages/dynamic-import-vars).
+请注意，Rollup 只会为参数是静态字符串的动态导入创建块。如果参数是动态表达式，例如 ``import(`./locales/${language}.js`)``，Rollup 无法知道可能会加载哪些文件；除非有插件通过 [`resolveDynamicImport`](../plugin-development/index.md#resolvedynamicimport) 钩子解析该导入，否则它会被视为外部依赖且不会产生警告，并原样保留在输出中，因此不会为这些文件生成任何块。若要打包带有变量的动态导入，请使用 [@rollup/plugin-dynamic-import-vars](https://github.com/rollup/plugins/tree/master/packages/dynamic-import-vars)。
 
-Rollup will use the dynamic import to create a separate chunk that is only loaded on demand. In order for Rollup to know where to place the second chunk, instead of passing the `--file` option we set a folder to output to with the `--dir` option:
->>>>>>> db34bb084860485319b8a2fc8a8c07afb1e22e95
+Rollup 将使用动态导入创建一个仅在需要时加载的单独块。为了让 Rollup 知道在哪里放置第二个块，我们不使用 `--file` 选项，而是使用 `--dir` 选项设置一个输出文件夹：
 
 ```shell
 rollup src/main.js -f cjs -d dist

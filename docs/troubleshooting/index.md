@@ -8,13 +8,9 @@ title: 故障排除
 
 如果你遇到困难，请尝试在 [Rollup Discord](https://is.gd/rollup_chat) 上讨论该问题或将问题发布到 [Stackoverflow](https://stackoverflow.com/questions/tagged/rollupjs). 如果你发现了 bug，或者 Rollup 不能满足你的需求，可以尝试提 [issue](https://github.com/rollup/rollup/issues)。最后，你可以尝试在 Twitter 上联系 [@RollupJS](https://twitter.com/RollupJS) 。
 
-<<<<<<< HEAD
-## 避免使用 `eval` {#avoiding-eval}
-=======
-If you use Rollup to build code that you did not write yourself, see [Security](../security/index.md) for what Rollup does and does not guarantee and how to protect the build environment.
+如果你使用 Rollup 构建并非由你自己编写的代码，请参阅 [安全](../security/index.md)，了解 Rollup 能保证和不能保证的内容，以及如何保护构建环境。
 
-## Avoiding `eval`
->>>>>>> db34bb084860485319b8a2fc8a8c07afb1e22e95
+## 避免使用 `eval` {#avoiding-eval}
 
 你可能已经了解到在某些人看来“`eval` 是邪恶的”。但它对 Rollup 尤其有害，因为它的工作方式——不像其他将每个模块包装在函数中的模块打包器，Rollup 将所有代码放在同一个作用域内。
 
@@ -68,13 +64,9 @@ Rollup 的静态分析将随着时间的推移而改进，但它永远不会在�
 
 偶尔也有正当的理由让 `this` 有别的意思。如果你在你的包中遇到错误，你可以使用 `options.context` 和 `options.moduleContext` 来改变这种行为。
 
-<<<<<<< HEAD
-## Warning: "Sourcemap is likely to be incorrect" {#warning-sourcemap-is-likely-to-be-incorrect}
-=======
-If a compiler generates a top-level `this` reference and its sourcemap marks that line as unmapped, Rollup shows the warning at its location in the transformed code.
+如果编译器生成了顶层的 `this` 引用，而它的 sourcemap 将该行标记为未映射，Rollup 会在转换后代码中的对应位置显示该警告。
 
-## Warning: "Sourcemap is likely to be incorrect"
->>>>>>> db34bb084860485319b8a2fc8a8c07afb1e22e95
+## Warning: "Sourcemap is likely to be incorrect" {#warning-sourcemap-is-likely-to-be-incorrect}
 
 如果你为你的包（`sourcemap: true` 或 `sourcemap: 'inline'`）生成了一个 sourcemap，但你使用了一个或多个转换代码的插件，而没有生成转换所需的 sourcemap，你会看到这个警告。
 
@@ -126,7 +118,7 @@ export default {
 };
 ```
 
-## Error: JavaScript heap out of memory {#error:-javascript-heap-out-of-memory}
+## Error: JavaScript heap out of memory {#error-javascript-heap-out-of-memory}
 
 由于 Rollup 需要同时将所有模块信息保存在内存中，以便分析除屑优化（Tree-Shaking）的相关副作用，因此打包大型项目可能会达到 Node 的内存限制。如果发生这种情况，你可以通过这种方式运行 Rollup 以提高这个限制
 

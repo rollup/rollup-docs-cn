@@ -16,12 +16,9 @@ Rollup 提供了一个可从 Node.js 使用的 JavaScript API。你很少需要�
 
 完成 `bundle` 对象后，应调用 `bundle.close()`，这将通过 [`closeBundle`](../plugin-development/index.md#closebundle) 钩子让插件清理它们的外部进程或服务。
 
-<<<<<<< HEAD
-如果任一阶段发生错误，它将返回一个 Promise，该 Promise 被 reject 得到一个 Error，你可以通过它们的 `code` 属性来识别。除了 `code` 和 `message`，许多错误还有其他属性，你可以用于自定义报告，见 [`utils/logs.ts`](https://github.com/rollup/rollup/blob/master/src/utils/logs.ts) 以获取完整的错误和日志列表，以及它们的代码和属性。
-=======
-Unlike a configuration file, which can contain both input and output options in a single object, the JavaScript API [separates these options](../command-line-interface/index.md#differences-to-the-javascript-api). `rollup` ignores the configuration file’s `output` option. Pass input options to `rollup`, then pass a separate output options object to each call to `bundle.generate` or `bundle.write`.
+配置文件可以在同一个对象中同时包含输入选项和输出选项，而 JavaScript API 则会 [将这些选项分开](../command-line-interface/index.md#differences-to-the-javascript-api)。`rollup` 会忽略配置文件中的 `output` 选项。请将输入选项传给 `rollup`，然后在每次调用 `bundle.generate` 或 `bundle.write` 时传入单独的输出选项对象。
 
-For example, to write a regular bundle and a minified bundle from an input that produces a single chunk, install `@rollup/plugin-terser` and use an [output plugin](../configuration-options/index.md#output-plugins) for the minified output only:
+例如，若要从只生成单个块的输入中写出一份常规产物和一份压缩产物，可以安装 `@rollup/plugin-terser`，并仅为压缩输出使用 [输出插件](../configuration-options/index.md#output-plugins)：
 
 ```js twoslash
 import { rollup } from 'rollup';
@@ -40,10 +37,9 @@ try {
 }
 ```
 
-For inputs that produce multiple chunks, use [`output.dir`](../configuration-options/index.md#output-dir) instead of `output.file`, with a different output directory for each version.
+对于会生成多个块的输入，请使用 [`output.dir`](../configuration-options/index.md#output-dir) 代替 `output.file`，并为每个版本指定不同的输出目录。
 
-If an error occurs at either stage, it will return a Promise rejected with an Error, which you can identify via their `code` property. Besides `code` and `message`, many errors have additional properties you can use for custom reporting, see [`utils/logs.ts`](https://github.com/rollup/rollup/blob/master/src/utils/logs.ts) for a complete list of errors and logs together with their codes and properties.
->>>>>>> db34bb084860485319b8a2fc8a8c07afb1e22e95
+如果任一阶段发生错误，它将返回一个 Promise，该 Promise 被 reject 得到一个 Error，你可以通过它们的 `code` 属性来识别。除了 `code` 和 `message`，许多错误还有其他属性，你可以用于自定义报告，见 [`utils/logs.ts`](https://github.com/rollup/rollup/blob/master/src/utils/logs.ts) 以获取完整的错误和日志列表，以及它们的代码和属性。
 
 <!-- prettier-ignore-start -->
 ```javascript twoslash
@@ -361,13 +357,9 @@ const watchOptions = {
 
 ## 以编程方式加载配置文件 {#programmatically-loading-a-config-file}
 
-<<<<<<< HEAD
-rollup 通过一个单独的入口点公开了它用来在命令行界面中加载配置文件的工具函数，为加载配置提供帮助，此工具函数接收一个解析过的 `fileName` （文件路径）和可选的包含命令行参数的对象：
-=======
-In order to aid in generating such a config, rollup exposes the helper it uses to load config files in its command line interface via a separate entry-point. This helper receives a resolved `fileName` and optionally an object containing command line parameters.
+rollup 通过一个单独的入口点公开了它用来在命令行界面中加载配置文件的工具函数，为加载配置提供帮助，此工具函数接收一个解析过的 `fileName` （文件路径）和可选的包含命令行参数的对象。
 
-The `environment` option accepts a string or an array of strings in the same format as [`--environment`](../command-line-interface/index.md#environment-values). Rollup applies these settings to `process.env` before loading the config. The assignments persist after the call and are shared by concurrent loads. The config file itself is re-evaluated on every call, so its side effects run again. When loading a config without bundling it, Rollup reloads only the entry file (ESM or CommonJS); its dependencies still use Node's normal module caches.
->>>>>>> db34bb084860485319b8a2fc8a8c07afb1e22e95
+`environment` 选项接收一个字符串或字符串数组，格式与 [`--environment`](../command-line-interface/index.md#environment-values) 相同。Rollup 会在加载配置之前将这些设置应用到 `process.env`。这些赋值在调用结束后依然保留，并且会在并发加载之间共享。配置文件本身在每次调用时都会重新执行，因此其副作用也会再次运行。在不打包配置文件而直接加载时，Rollup 只会重新加载入口文件（ESM 或 CommonJS），其依赖仍然使用 Node 常规的模块缓存。
 
 ```js twoslash
 const { loadConfigFile } = require('rollup/loadConfigFile');
@@ -422,18 +414,14 @@ export default {
 };
 ```
 
-<<<<<<< HEAD
+## 警告和错误属性 {#warning-and-error-properties}
+
+当 Rollup 创建源自插件的警告或错误时，会为其添加两个属性：
+
+- `plugin` 由 Rollup 添加，用于标明是哪个插件引发了该警告或错误。插件无需自行设置它。
+- 对于来自插件的警告，`code` 始终为 `PLUGIN_WARNING`。如果插件设置了 `code` 来标识某个特定警告，Rollup 会将该值复制到 `pluginCode`。
+
 ## 访问解析器 {#accessing-the-parser}
-=======
-## Warning and error properties
-
-When Rollup creates a warning or error that originates from a plugin, it adds two properties:
-
-- `plugin` is added by Rollup to designate which plugin caused the warning or error. Plugins do not need to set it themselves.
-- For warnings from plugins, `code` is always `PLUGIN_WARNING`. If a plugin sets a `code` to identify a specific warning, Rollup copies that code to `pluginCode`.
-
-## Accessing the parser
->>>>>>> db34bb084860485319b8a2fc8a8c07afb1e22e95
 
 为了使用 Rollup 的解析器解析任意代码，插件可以使用 [`this.parse`](../plugin-development/index.md#this-parse) 。为了在 Rollup 构建的上下文之外使用这个功能，解析器也作为一个单独的导出项暴露出来。它的签名与 `this.parse` 相同：
 

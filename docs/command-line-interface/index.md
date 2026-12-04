@@ -48,12 +48,8 @@ rollup --config rollup.config.ts --configPlugin typescript
 export default {
 	// 核心输入选项
 	external,
-<<<<<<< HEAD
 	input, // 有条件地需要
-=======
-	input, // conditionally required
 	jsx,
->>>>>>> db34bb084860485319b8a2fc8a8c07afb1e22e95
 	plugins,
 
 	// 进阶输入选项
