@@ -1,5 +1,235 @@
 # rollup changelog
 
+## 4.69.3
+
+_2026-12-02_
+
+### Bug Fixes
+
+- Support config file paths with quotes and special characters in transpiled config files (#6712)
+
+### Pull Requests
+
+- [#6712](https://github.com/rollup/rollup/pull/6712): Escape config file paths in transpiled import.meta (@lukastaegert)
+
+## 4.69.2
+
+_2026-12-01_
+
+### Bug Fixes
+
+- Improve startup performance for non-MinGW Windows builds (#6709)
+
+### Pull Requests
+
+- [#6709](https://github.com/rollup/rollup/pull/6709): Only probe for MinGW when loading the Windows x64 binding (@marcpems, @lukastaegert)
+- [#6710](https://github.com/rollup/rollup/pull/6710): Add a Security page documenting the limits of our guarantees (@lukastaegert)
+- [#6711](https://github.com/rollup/rollup/pull/6711): docs: illustrate multiple outputs with the JavaScript API (@lxj808624, @lukastaegert)
+
+## 4.69.1
+
+_2026-11-30_
+
+### Bug Fixes
+
+- Avoid cycles involving awaited top-level imports when using `experimentalMinChunkSize` (#6656)
+
+### Pull Requests
+
+- [#6656](https://github.com/rollup/rollup/pull/6656): Avoid awaited import cycles when merging small chunks (@manav4u, @lukastaegert)
+- [#6708](https://github.com/rollup/rollup/pull/6708): docs: clarify how to check internal documentation links (@jepharaujo)
+
+## 4.69.0
+
+_2026-11-29_
+
+### Features
+
+- Respect the `--environment` option when loading the config file (#6690)
+- Move OpenBSD target to 8.0 (#6699)
+
+### Pull Requests
+
+- [#6690](https://github.com/rollup/rollup/pull/6690): Apply environment options when loading Rollup configs programmatically (@xixi-box, @lukastaegert)
+- [#6699](https://github.com/rollup/rollup/pull/6699): ci: bump openbsd version (7.8 -> 8.0) (@edshot99)
+
+## 4.68.9
+
+_2026-11-27_
+
+### Bug Fixes
+
+- Avoid some unnecessary allocations for a noticable performance boost on builds (#6698)
+- Include bundles Rust dependencies in license file (#6684)
+- Ensure that switching imports that only differ by hash change the file hash (#6686)
+- Make sure to flush stdout and stderr when using --forceExit (#6691)
+- Use fallback for sourcemap locations on unmapped lines (#6695)
+
+### Pull Requests
+
+- [#6684](https://github.com/rollup/rollup/pull/6684): feat: generate license files for Rust dependencies (@lukastaegert)
+- [#6686](https://github.com/rollup/rollup/pull/6686): Preserve dependency reference order in chunk hashes (@xixi-box)
+- [#6691](https://github.com/rollup/rollup/pull/6691): Fix truncated stdout with --forceExit (@h55n, @lukastaegert)
+- [#6695](https://github.com/rollup/rollup/pull/6695): Keep diagnostics at generated locations on unmapped lines (@XSY-28)
+- [#6698](https://github.com/rollup/rollup/pull/6698): perf: create path tracker roots lazily (@g4lb, @lukastaegert)
+- [#6702](https://github.com/rollup/rollup/pull/6702): Update msys2/setup-msys2 digest to 3c51bf6 (@renovate[bot])
+- [#6703](https://github.com/rollup/rollup/pull/6703): Update minor/patch updates (@renovate[bot])
+- [#6704](https://github.com/rollup/rollup/pull/6704): Update swc monorepo (major) (@renovate[bot], @lukastaegert)
+- [#6705](https://github.com/rollup/rollup/pull/6705): Lock file maintenance (@renovate[bot], @lukastaegert)
+
+## 4.68.8
+
+_2026-11-21_
+
+### Bug Fixes
+
+- Hoist namespace objects if necessary to avoid broken output (#6672)
+- Do not try to auto-install source-map-support as it was causing some issues (#6682)
+
+### Pull Requests
+
+- [#6672](https://github.com/rollup/rollup/pull/6672): Create namespace objects early when a cycle can read them before their module runs (@waw666waw666)
+- [#6673](https://github.com/rollup/rollup/pull/6673): docs: explain why async methods are preferred in plugins (@CharoenwitKunna, @lukastaegert)
+- [#6674](https://github.com/rollup/rollup/pull/6674): docs: document warning and error properties (@CharoenwitKunna, @lukastaegert)
+- [#6675](https://github.com/rollup/rollup/pull/6675): docs: document dynamic expressions in import() (@CharoenwitKunna, @lukastaegert)
+- [#6676](https://github.com/rollup/rollup/pull/6676): docs: clarify that --perf omits asynchronous plugin hook time (@CharoenwitKunna, @lukastaegert)
+- [#6678](https://github.com/rollup/rollup/pull/6678): Update dtolnay/rust-toolchain digest to 3900882 (@renovate[bot], @lukastaegert)
+- [#6679](https://github.com/rollup/rollup/pull/6679): Update minor/patch updates (@renovate[bot])
+- [#6680](https://github.com/rollup/rollup/pull/6680): Update dependency eslint-plugin-unicorn to v80 (@renovate[bot])
+- [#6681](https://github.com/rollup/rollup/pull/6681): Lock file maintenance (@renovate[bot])
+- [#6682](https://github.com/rollup/rollup/pull/6682): fix(cli): stop installing source-map-support (@lukastaegert)
+
+## 4.68.7
+
+_2026-11-18_
+
+### Bug Fixes
+
+- Revert previous fix as it was breaking bundling in certain cases (#6671)
+
+### Pull Requests
+
+- [#6671](https://github.com/rollup/rollup/pull/6671): Revert previous fix to fail with a parse error instead of exhausting the native stack (@lukastaegert)
+
+## 4.68.6
+
+_2026-11-18_
+
+### Bug Fixes
+
+- Fail the build with a parse error instead of a native stack overflow for deeply nested expressions (#6669)
+
+### Pull Requests
+
+- [#6669](https://github.com/rollup/rollup/pull/6669): fix: fail with a parse error instead of exhausting the native stack (@lukastaegert)
+
+## 4.68.5
+
+_2026-11-17_
+
+### Bug Fixes
+
+- Improve handling of repeated file updates in watch mode for Linux and Windows (#6637)
+- Properly handle `this` in JSX member expressions (#6654)
+
+### Pull Requests
+
+- [#6637](https://github.com/rollup/rollup/pull/6637): Rebuild with the latest content when a watched file changes in quick succession (@privatenumber, @lukastaegert)
+- [#6654](https://github.com/rollup/rollup/pull/6654): Keep `this` in JSX member expressions (@luantaraschi, @lukastaegert)
+- [#6667](https://github.com/rollup/rollup/pull/6667): Migrate Renovate config (@renovate[bot])
+
+## 4.68.4
+
+_2026-11-16_
+
+### Bug Fixes
+
+- Ensure that mutations of arguments to certain global methods are respected in analysis (#6661)
+- Ensure dynamic imports resolution via plugin is handled equivalently to regular dynamic imports (#6665)
+
+### Pull Requests
+
+- [#6661](https://github.com/rollup/rollup/pull/6661): Deoptimize arguments that known globals expose via their return value (@waw666waw666)
+- [#6665](https://github.com/rollup/rollup/pull/6665): Fix resolution info for dynamic imports resolved by plugins (@TrickyPi, @lukastaegert)
+- [#6666](https://github.com/rollup/rollup/pull/6666): Document base URL caveats for emitted file URLs (@lukastaegert)
+
+## 4.68.3
+
+_2026-11-13_
+
+### Bug Fixes
+
+- Fix generated code in non-ESM formats for assignments and exported declarations in loops and single-statement bodies (#6651)
+- Ensure rollup does not make assumptions about the contents of an array where the length has been reassigned (#6655)
+
+### Pull Requests
+
+- [#6651](https://github.com/rollup/rollup/pull/6651): Fix system format updates for destructuring and for-loop assignments (@rome-xi, @lukastaegert)
+- [#6655](https://github.com/rollup/rollup/pull/6655): Deoptimize array elements when the length is assigned (@waw666waw666, @lukastaegert)
+- [#6657](https://github.com/rollup/rollup/pull/6657): docs: remove the dead repl.it reproduction option from the bug report template (@abd1rahmane, @lukastaegert)
+- [#6658](https://github.com/rollup/rollup/pull/6658): Update minor/patch updates (@renovate[bot])
+- [#6659](https://github.com/rollup/rollup/pull/6659): Lock file maintenance (@renovate[bot])
+- [#6660](https://github.com/rollup/rollup/pull/6660): Lock file maintenance (@renovate[bot])
+- [#6662](https://github.com/rollup/rollup/pull/6662): Update minor/patch updates (@renovate[bot], @lukastaegert)
+- [#6663](https://github.com/rollup/rollup/pull/6663): Lock file maintenance (@renovate[bot])
+
+## 4.68.2
+
+_2026-11-09_
+
+### Bug Fixes
+
+- Fail if generated file names would write outside the target directory using Windows drive-relative paths (#6652)
+
+### Pull Requests
+
+- [#6652](https://github.com/rollup/rollup/pull/6652): Reject Windows drive-relative output file names (@lukastaegert)
+
+## 4.68.1
+
+_2026-11-09_
+
+### Bug Fixes
+
+- Improve namespace object generation in cyclic imports (#6644)
+- Warn about deleting or reassigning namespace members but make those operations catchable runtime errors (#6645)
+- Do not generate invalid code for non-esm output when exporting destructing declarations with defaults (#6648)
+
+### Pull Requests
+
+- [#6638](https://github.com/rollup/rollup/pull/6638): docs: add missing options to the config file example (@Aryapatel-007, @lukastaegert)
+- [#6639](https://github.com/rollup/rollup/pull/6639): List --interop modes in CLI help instead of --no-interop (@ZainnQureshii, @lukastaegert)
+- [#6643](https://github.com/rollup/rollup/pull/6643): docs: update the ES modules sentence in the introduction (@vigohan95)
+- [#6644](https://github.com/rollup/rollup/pull/6644): Defer namespace bindings initialized later in a cycle (@mayankdhingra02)
+- [#6645](https://github.com/rollup/rollup/pull/6645): Preserve namespace property references in delete expressions (@mayankdhingra02, @lukastaegert)
+- [#6648](https://github.com/rollup/rollup/pull/6648): Fix invalid output for exported destructuring declarations with defaults (@trleo, @lukastaegert)
+
+## 4.68.0
+
+_2026-11-06_
+
+### Features
+
+- Use the directory name instead of "index" for dynamic chunks of `index.js` files (#6630)
+- Support tree-shaking of namespace members through default exports (#6631)
+- Use cached sourcemaps if available when reading cached files (#6636)
+
+### Bug Fixes
+
+- No longer confuse import names starting with a literal "*" with internal namespace import placeholders (#6628)
+- Resolve a situation where a shared module accessed through different dynamic imports was wrongly merged into the first (#6632)
+
+### Pull Requests
+
+- [#6628](https://github.com/rollup/rollup/pull/6628): Preserve import and export names starting with "*" (@clean99, @lukastaegert)
+- [#6630](https://github.com/rollup/rollup/pull/6630): Name dynamic chunks of index files after their directory (@clean99, @lukastaegert)
+- [#6631](https://github.com/rollup/rollup/pull/6631): Tree-shake namespace members accessed through a default export (@thelastbackspace)
+- [#6632](https://github.com/rollup/rollup/pull/6632): Record live dynamic import edges for chunk assignment (@mayankdhingra02, @lukastaegert)
+- [#6633](https://github.com/rollup/rollup/pull/6633): Update minor/patch updates (@renovate[bot], @lukastaegert)
+- [#6634](https://github.com/rollup/rollup/pull/6634): Update swc monorepo (major) (@renovate[bot], @lukastaegert)
+- [#6635](https://github.com/rollup/rollup/pull/6635): Lock file maintenance (@renovate[bot], @lukastaegert)
+- [#6636](https://github.com/rollup/rollup/pull/6636): Do not decode cached sourcemaps again when reusing cached modules (@Ice-Hazymoon, @lukastaegert)
+
 ## 4.67.5
 
 _2026-11-04_

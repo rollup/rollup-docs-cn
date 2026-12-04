@@ -111,8 +111,11 @@ jobs:
             target: x86_64-unknown-linux-gnu
             cross: napi
             env:
-              # As host and target match, cc ignores the napi cross compiler and uses the runner's
-              # gcc, which defaults to x86-64-v3 on Ubuntu 26.04
+              # --use-napi-cross exports CC_<target> pointing at the manylinux toolchain's GCC 4.8.5,
+              # which lacks the C11 atomics mimalloc needs. Use the runner gcc (x86-64-v3 by default
+              # on Ubuntu 26.04) for C code and take only the linker from the toolchain.
+              CC_x86_64_unknown_linux_gnu: /usr/bin/gcc
+              CXX_x86_64_unknown_linux_gnu: /usr/bin/g++
               CFLAGS_x86_64_unknown_linux_gnu: -march=x86-64
           - host: ubuntu-latest
             target: x86_64-unknown-linux-musl
@@ -122,9 +125,7 @@ jobs:
             env:
               TARGET_CC: clang
               CFLAGS: -fuse-ld=lld
-            setup: |
-              sudo apt-get update
-              sudo apt-get install gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf libatomic1-armhf-cross -y
+            setup: ./.github/scripts/install-apt-packages.sh gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf libatomic1-armhf-cross
             cross: napi
           - host: ubuntu-latest
             target: armv7-unknown-linux-musleabihf
@@ -134,9 +135,7 @@ jobs:
             env:
               TARGET_CC: clang
               CFLAGS: -fuse-ld=lld
-            setup: |
-              sudo apt-get update
-              sudo apt-get install gcc-aarch64-linux-gnu g++-aarch64-linux-gnu -y
+            setup: ./.github/scripts/install-apt-packages.sh gcc-aarch64-linux-gnu g++-aarch64-linux-gnu
             cross: napi
           - host: ubuntu-latest
             target: aarch64-unknown-linux-musl
@@ -160,9 +159,7 @@ jobs:
             cache-cargo: false
           - host: ubuntu-latest
             target: riscv64gc-unknown-linux-gnu
-            setup: |
-              sudo apt-get update
-              sudo apt-get install gcc-riscv64-linux-gnu g++-riscv64-linux-gnu -y
+            setup: ./.github/scripts/install-apt-packages.sh gcc-riscv64-linux-gnu g++-riscv64-linux-gnu
           - host: ubuntu-latest
             target: riscv64gc-unknown-linux-musl
             cross: zig
@@ -171,9 +168,7 @@ jobs:
             env:
               TARGET_CC: clang
               CFLAGS: -fuse-ld=lld
-            setup: |
-              sudo apt-get update
-              sudo apt-get install gcc-powerpc64le-linux-gnu g++-powerpc64le-linux-gnu -y
+            setup: ./.github/scripts/install-apt-packages.sh gcc-powerpc64le-linux-gnu g++-powerpc64le-linux-gnu
             cross: napi
           - host: ubuntu-latest
             target: powerpc64le-unknown-linux-musl
@@ -184,15 +179,12 @@ jobs:
               CC: clang
               TARGET_CC: clang
               CFLAGS: -fuse-ld=lld
-            setup: |
-              sudo apt-get update
-              sudo apt-get install gcc-s390x-linux-gnu g++-s390x-linux-gnu -y
+            setup: ./.github/scripts/install-apt-packages.sh gcc-s390x-linux-gnu g++-s390x-linux-gnu
             cross: napi
           - host: ubuntu-latest
             target: loongarch64-unknown-linux-gnu
             setup: |
-              sudo apt-get update
-              sudo apt-get install gcc-13-loongarch64-linux-gnu -y
+              ./.github/scripts/install-apt-packages.sh gcc-13-loongarch64-linux-gnu
               sudo update-alternatives \
                 --install /usr/bin/loongarch64-linux-gnu-gcc loongarch64-linux-gnu-gcc /usr/bin/loongarch64-linux-gnu-gcc-13 100 \
                 --slave /usr/bin/loongarch64-linux-gnu-gcc-ar loongarch64-linux-gnu-gcc-ar /usr/bin/loongarch64-linux-gnu-gcc-ar-13 \
@@ -228,7 +220,7 @@ jobs:
         if: ${{ matrix.settings.target != 'x86_64-pc-windows-gnu' }}
         with:
           node-version: 24.10.0
-      - uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
         if: ${{ matrix.settings.target == 'x86_64-pc-windows-gnu' }}
         with:
           msystem: ${{ matrix.settings.msystem }}
@@ -241,7 +233,7 @@ jobs:
           path-type: inherit
           release: false
       - name: Install Toolchain
-        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: nightly-2025-07-25
           components: ${{ matrix.settings.build-std && 'rust-src' || '' }}
@@ -263,7 +255,7 @@ jobs:
         with:
           version: 0.14.1
       - name: Install cargo-zigbuild
-        uses: taiki-e/install-action@5488ac5a951645ce95062214902ac4b6bc1a1037 # v2.87.32
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         if: ${{ matrix.settings.cross == 'zig' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -382,7 +374,7 @@ jobs:
         os:
           - name: openbsd
             architecture: x86-64
-            version: '7.8'
+            version: '8.0'
 
     steps:
       - name: Checkout Commit
@@ -401,7 +393,7 @@ jobs:
         uses: ./.github/actions/install-and-cache-node-deps
 
       - name: Build (OpenBSD)
-        uses: cross-platform-actions/action@82668f1fbd89d9c99487604f822cbf6716f124d3 # v1.7.0
+        uses: cross-platform-actions/action@30cde56b87a128507bebea9531205087890ee360 # v1.8.0
         with:
           operating_system: ${{ matrix.os.name }}
           architecture: ${{ matrix.os.architecture }}
@@ -490,7 +482,7 @@ jobs:
           cp -r dist/. dist-wasm/
           cp native.wasm.js dist-wasm/native.js
       - name: Run Smoke Test
-        uses: uraimo/run-on-arch-action@fa1f3e7de95534497266c7265950b5188355fbfb # v3.2.1
+        uses: uraimo/run-on-arch-action@9893a0f995e5148dcc313ba661820f3992cffcc1 # v3.3
         with:
           arch: ${{ matrix.settings.arch }}
           distro: ${{ matrix.settings.distro }}
@@ -617,7 +609,7 @@ jobs:
         # ships the linux-x64 prebuild that node-gyp-build loads at runtime.
         run: npm install --no-save --ignore-scripts weak-napi@2.0.2
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: nightly-2025-07-25
           components: llvm-tools-preview
@@ -633,7 +625,7 @@ jobs:
             coverage-and-additional-tests-cargo-ubuntu-latest
             coverage-cargo-ubuntu-latest
       - name: Install cargo-llvm-cov
-        uses: taiki-e/install-action@5488ac5a951645ce95062214902ac4b6bc1a1037 # v2.87.32
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         env:
           GITHUB_TOKEN: ${{ github.token }}
         with:
@@ -644,6 +636,11 @@ jobs:
         id: run-tests
         continue-on-error: true
         run: bash scripts/coverage.sh ci:coverage
+      - name: Check generated license files
+        run: |
+          npm run build:rust-licenses
+          npm run build:licenses
+          git diff --exit-code -- LICENSE.md browser/LICENSE.md licenses/
       - name: Save Cargo cache
         if: github.ref == 'refs/heads/master'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
