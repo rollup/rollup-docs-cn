@@ -61,7 +61,7 @@ export default ({
 - 插件应该有一个明确的名称，并以`rollup-plugin-`作为前缀。
 - 在`package.json`中包含`rollup-plugin`关键字。
 - 插件应该被测试，我们推荐 [mocha](https://github.com/mochajs/mocha) 或 [ava](https://github.com/avajs/ava)，它们支持 Promise。
-- 可能的话，使用异步方法，例如 `fs.readFile` 而不是 `fs.readFileSync`
+- 可能的话，使用异步方法，例如 `fs.readFile` 而不是 `fs.readFileSync`。Rollup 会并行调度大量文件系统 IO 和其他异步操作。如果这些操作全部都是同步的，将会对大型项目的性能造成灾难性的影响。
 - 用英文文档描述你的插件。
 - 确保如果适当，你的插件输出正确的源映射。
 - 如果插件使用“虚拟模块”（例如用于辅助函数），请使用`\0`前缀模块 ID。这可以防止其他插件尝试处理它。
@@ -997,6 +997,8 @@ interface OutputChunk {
 
 在 `bundle.generate()` 结束时或在 `bundle.write()` 写入文件之前立即调用。要在写入文件后修改文件，请使用 [`writeBundle`](#writebundle) 钩子。`bundle` 提供正在写入或生成的文件的完整列表以及它们的详细信息。
 
+与 [`this.getModuleInfo`](#this-getmoduleinfo) 中一样，以 `*` 开头的导入和导出名称在 `exports`、`importedBindings` 以及 `modules` 的 `renderedExports` 和 `removedExports` 中列出时会额外加上一个 `*`。这样可以将它们与以下两种情况区分开：`importedBindings` 中表示整个命名空间的 `"*"`，以及 `exports` 中后跟模块 ID、表示对该模块执行 `export * from` 的 `"*"`。如果该 ID 以 `*` 或 `\0` 开头，则 `"*"` 与 ID 之间会有一个 `\0`。
+
 你可以通过在此钩子中从产物对象中删除它们来防止文件被产出。要产出其他文件，请使用 [`this.emitFile`](#this-emitfile) 插件上下文函数。
 
 ::: danger
@@ -1283,7 +1285,7 @@ type ResolveFileUrlHook = (options: {
 
 允许自定义 Rollup 如何解析由插件通过 `this.emitFile` 产出的文件的 URL。默认情况下，Rollup 将生成代码 `import.meta.ROLLUP_FILE_URL_referenceId`，该代码应正确生成产出文件的绝对 URL，独立于输出格式和代码部署的主机系统。
 
-为此，除了 CommonJS 和 UMD 之外的所有格式都假定它们在浏览器环境中运行，其中 `URL` 和 `document` 可用。如果失败或要生成更优化的代码，则可以使用此钩子自定义此行为。为此，可以使用以下信息：
+在浏览器中，除 ES 模块和 SystemJS 之外，所有格式都依赖 `URL`、`document` 和文档的基本 URL 来实现这一点，详见 [文件 URLs](#file-urls)。如果失败或要生成更优化的代码，则可以使用此钩子自定义此行为。为此，可以使用以下信息：
 
 - `attributes`：引用此文件的模块的导入属性。
 - `chunkId`：引用此文件的块的 ID。如果块文件名包含哈希，则此 ID 将包含占位符。如果最终出现在生成的代码中，Rollup 将使用实际文件名替换此占位符。
@@ -1320,7 +1322,7 @@ function resolveToDocumentPlugin() {
 
 允许自定义 Rollup 如何处理 `import.meta` 和 `import.meta.someProperty`，特别是 `import.meta.url`。在 ES 模块中，`import.meta` 是一个对象，`import.meta.url` 包含当前模块的 URL，例如在浏览器中为`http://server.net/bundle.js`，在 Node 中为`file:///path/to/bundle.js`。
 
-默认情况下，对于除 ES 模块以外的格式，Rollup 将 `import.meta.url` 替换为尝试匹配此行为的代码，返回当前块的动态 URL。请注意，除 CommonJS 和 UMD 之外的所有格式都假定它们在浏览器环境中运行，其中`URL`和`document`可用。对于其他属性，`import.meta.someProperty`
+默认情况下，对于除 ES 模块以外的所有格式，Rollup 将 `import.meta.url` 替换为尝试匹配此行为的代码，返回当前块的动态 URL：对于 SystemJS，使用加载器提供的 `module.meta.url`；对于 AMD，使用基于文档的基本 URL 解析的 `module.uri`；对于浏览器中的 `iife`、`umd` 和 CommonJS 输出，则使用当前脚本的 URL 或文档的基本 URL。[文件 URLs](#file-urls) 中描述的注意事项适用于 `iife`、`umd` 和 CommonJS；当 AMD 加载器返回相对模块 URL 时（RequireJS 的默认行为），也同样适用于 AMD。对于其他属性，`import.meta.someProperty` 会被替换为 `undefined`，而 `import.meta` 会被替换为包含 `url` 属性的对象。
 
 这种行为可以通过这个钩子进行更改，包括 ES 模块。对于每个 `import.meta<.someProperty>` 的出现，都会调用这个钩子，并传入属性的名称或者如果直接访问 `import.meta` 则为 `null`。`attributes` 参数包含模块的导入属性。例如，以下代码将使用原始模块相对路径到当前工作目录的解析 `import.meta.url`，并在运行时再次将此路径解析为当前文档的基本 URL：
 
@@ -1706,6 +1708,8 @@ interface ResolvedId {
 - 当模块已解析并解析其依赖项时，`importedIds`、`importedIdResolutions`、`dynamicallyImportedIds` 和 `dynamicallyImportedIdResolutions` 可用。这是在 `moduleParsed` 钩子中或在等待 [`this.load`](#this-load) 时使用 `resolveDependencies` 标志的情况。此时，它们将不再更改。
 - `attributes`、`meta`、`moduleSideEffects` 和 `syntheticNamedExports` 可以通过 [`load`](#load) 和 [`transform`](#transform) 钩子更改。此外，尽管大多数属性是只读的，但这些属性是可写的，并且如果在触发 `buildEnd` 钩子之前发生更改，这些更改将被捕获。不应该覆盖 `meta` 本身，但随时可以修改其属性以存储有关模块的元信息。这样做的优势是，与在插件中保持状态相比，在缓存中使用时会将 `meta` 持久化并恢复，例如当从 CLI 使用监视模式时。
 
+在 `exports` 和 `exportedBindings` 中，`"*"` 表示一个 `export * from` 声明。为了加以区分，以 `*` 开头的导出名称在列出时会额外加上一个 `*`，例如 `export { foo as "*" }` 会被列为 `"**"`。
+
 如果找不到模块 ID，则返回 `null`。
 
 ### this.getWatchFiles {#this-getwatchfiles}
@@ -1995,7 +1999,17 @@ this.debug(() => generateExpensiveDebugLog());
 
 ## 文件 URLs {#file-urls}
 
-要在 JS 代码中引用文件 URL 引用，请使用 `import.meta.ROLLUP_FILE_URL_referenceId` 替换。这将生成依赖于输出格式的代码，并生成指向目标环境中产出的文件的 URL。请注意，除了 CommonJS 和 UMD 之外的所有格式都假定它们在浏览器环境中运行，其中 `URL` 和 `document` 可用。
+要在 JS 代码中引用文件 URL 引用，请使用 `import.meta.ROLLUP_FILE_URL_referenceId` 替换。这将生成依赖于输出格式的代码，并生成指向目标环境中产出的文件的 URL。
+
+对于浏览器中的 `iife`、`umd` 和 CommonJS 输出，URL 会基于当前正在执行的脚本的 URL 进行解析，并以 `document.baseURI` 作为回退。对于 `amd`，路径会通过 `require.toUrl` 解析，其结果再基于 `document.baseURI` 解析，因此只要加载器返回相对 URL，注入的 `<base>` 就会对其产生影响；而除非 `baseUrl` 是绝对 URL，否则 RequireJS 都会返回相对 URL。ES 模块和 SystemJS 则使用运行时或加载器提供的模块 URL，因此不受影响。脚本 URL 仅在块执行期间可用：如果稍后才解析产出文件的 URL，例如在异步回调中，此时 `document.currentScript` 为 `null`，路径会相对于文档而不是块进行解析。相比之下，`iife`、`umd` 和 CommonJS 输出中的 `import.meta.url` 会在块的代码开始运行时捕获一次正在执行的脚本，因此之后读取时仍会返回该脚本的 URL，不过读取其 `src` 时仍然遵循当前文档的基本 URL。如果此时没有带 `src` 的脚本正在执行——例如 AMD 加载器在脚本执行完毕后才运行 `umd` 工厂函数，或者 CommonJS 代码被延迟加载——则会基于 `document.baseURI` 解析块的文件名。
+
+::: warning
+
+浏览器会基于读取时生效的文档基本 URL 来解析 script 元素的 `src`，而不是基于加载该脚本时所用的 URL。因此，能够注入 `<base>` 元素的攻击者——只需普通 HTML，无需执行脚本——就可以让生成的代码基于攻击者自己的源来解析产出文件。如果这样的 URL 被用于加载脚本，该脚本就会在你的页面中运行。
+
+请使用 `base-uri` 内容安全策略（例如 `base-uri 'none'`）来限制 `<base>` 元素，并从不受信任的 HTML 中移除 `<base>`。或者，基于一个明确的绝对 URL 进行解析：对产出文件使用 [`resolveFileUrl`](#resolvefileurl)，对 `import.meta.url` 使用 [`resolveImportMeta`](#resolveimportmeta)，因为这两个钩子都不会处理对方负责的引用。你也可以改为输出 ES 模块或 SystemJS。避免将基于 `import.meta.url` 或产出文件得到的 URL 传给脚本加载 API。
+
+:::
 
 以下示例将检测 `.svg` 文件的导入，将导入的文件作为资源产出，并返回它们的 URL，例如用作 `img` 标签的 `src` 属性：
 

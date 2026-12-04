@@ -311,6 +311,8 @@ export default function () {
 }
 ```
 
+请注意，Rollup 只会为参数是静态字符串的动态导入创建块。如果参数是动态表达式，例如 ``import(`./locales/${language}.js`)``，Rollup 无法知道可能会加载哪些文件；除非有插件通过 [`resolveDynamicImport`](../plugin-development/index.md#resolvedynamicimport) 钩子解析该导入，否则它会被视为外部依赖且不会产生警告，并原样保留在输出中，因此不会为这些文件生成任何块。若要打包带有变量的动态导入，请使用 [@rollup/plugin-dynamic-import-vars](https://github.com/rollup/plugins/tree/master/packages/dynamic-import-vars)。
+
 Rollup 将使用动态导入创建一个仅在需要时加载的单独块。为了让 Rollup 知道在哪里放置第二个块，我们不使用 `--file` 选项，而是使用 `--dir` 选项设置一个输出文件夹：
 
 ```shell

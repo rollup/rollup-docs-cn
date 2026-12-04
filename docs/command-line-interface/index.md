@@ -49,6 +49,7 @@ export default {
 	// 核心输入选项
 	external,
 	input, // 有条件地需要
+	jsx,
 	plugins,
 
 	// 进阶输入选项
@@ -72,6 +73,7 @@ export default {
 	experimentalCacheExpiry,
 	experimentalLogSideEffects,
 	experimentalMinChunkSize,
+	fs,
 	perf,
 
 	// 必需（可以是数组，用于描述多个输出）
@@ -116,6 +118,7 @@ export default {
 		sourcemapIgnoreList,
 		sourcemapPathTransform,
 		validate,
+		virtualDirname,
 
 		// 危险区域
 		amd,
@@ -125,6 +128,7 @@ export default {
 		freeze,
 		indent,
 		noConflict,
+		reexportProtoFromExternal,
 		sanitizeFileName,
 		strict,
 		systemNullSetters,

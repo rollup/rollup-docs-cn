@@ -382,6 +382,8 @@ export default {
 - `umd` – 通用模块定义规范，同时支持 `amd`，`cjs` 和 `iife`
 - `system` – SystemJS 模块加载器的原生格式（别名：`systemjs`）
 
+在浏览器中，除 ES 模块和 SystemJS 之外，所有格式都会通过当前脚本或文档的基本 URL 来解析 `import.meta.url` 和产出文件的 URL，因此它们依赖于文档的基本 URL。由此带来的注意事项请参阅 [文件 URLs](../plugin-development/index.md#file-urls)。
+
 ### output.globals {#output-globals}
 
 |  |  |
@@ -2870,6 +2872,8 @@ const element = angular.element;
 | 默认： | `false`              |
 
 该选项用于决定是否收集打包执行耗时。当使用命令行或者配置文件时，将会展示与当前构建过程有关的详细指标。当在 [JavaScript API](../javascript-api/index.md) 中使用时，返回的 bundle 对象将包含额外的 `getTimings()` 函数，可以随时调用该函数来获取所有累计的指标。
+
+请注意，插件钩子的耗时只包含钩子在首次将控制权交还给事件循环之前所花费的同步时间。并行运行的异步钩子所花费的时间不会计入这些钩子的耗时，因为这样的耗时数据会产生误导。
 
 `getTimings()` 函数返回以下对象形式：
 

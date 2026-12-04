@@ -49,7 +49,7 @@ $ rollup main.js --file bundle.js --format umd --name "myBundle"
 
 将项目分解为较小的独立部分通常可以使软件开发更加容易，因为这通常可以消除意外的交互，并大大减少你需要解决的问题的复杂性，而仅仅是首先编写较小的项目 [并不一定是最好的方式](https://medium.com/@Rich_Harris/small-modules-it-s-not-quite-that-simple-3ca532d65de4)。不幸的是，JavaScript 在历史上并没有将这种能力作为语言的核心特性之一。这在 ES6 版本的 JavaScript 中得到了改变，该版本包括一种语法，用于导入和导出函数和数据，以便它们可以在单独的脚本之间共享。
 
-该规范现在已经稳定，但仅在现代浏览器中实现，并未在 Node.js 中完全落地。Rollup 允许你使用新的模块系统编写代码，然后将其编译回现有的支持格式，例如 CommonJS 模块、AMD 模块和 IIFE 样式脚本。这意味着你可以编写 _对未来兼容_ 的代码，并且还可以获得以下几点收益……
+大多数浏览器和 Node.js 都支持 ES 模块。不过，12.17 之前的 Node.js 版本只有在启用 `--experimental-modules` 标志时才支持 ES 模块，而 Internet Explorer 等旧版浏览器则完全不支持 ES 模块。Rollup 允许你使用新的模块系统编写代码，然后将其编译回现有的支持格式，例如 CommonJS 模块、AMD 模块和 IIFE 样式脚本。这意味着你可以编写 _对未来兼容_ 的代码，并且还可以获得以下几点收益……
 
 ## 除屑优化（Tree-Shaking） {#tree-shaking}
 
