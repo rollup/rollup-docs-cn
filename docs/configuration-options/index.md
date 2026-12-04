@@ -382,7 +382,13 @@ export default {
 - `umd` – 通用模块定义规范，同时支持 `amd`，`cjs` 和 `iife`
 - `system` – SystemJS 模块加载器的原生格式（别名：`systemjs`）
 
+<<<<<<< HEAD
 ### output.globals {#output-globals}
+=======
+In browsers, all formats except ES modules and SystemJS resolve `import.meta.url` and emitted file URLs via the current script or the document base URL, so they depend on the document base URL. See [File URLs](../plugin-development/index.md#file-urls) for the resulting caveats.
+
+### output.globals
+>>>>>>> 026168f4c78ef368e506b82cdaaff502c4dd9be1
 
 |  |  |
 | --: | :-- |
@@ -675,6 +681,7 @@ interface RollupLog {
 	message: string; // 实际信息，始终会被 CLI 打印出来
 	meta?: any; // add custom plugin properties to logs
 	names?: string[];
+	originalMessage?: string; // message before Rollup adds plugin or location prefixes
 	plugin?: string; // added by Rollup for plugin logs, only printed for warnings
 	pluginCode?: string; // added by Rollup for plugin logs that contain a code
 	pos?: number;
@@ -688,7 +695,13 @@ interface RollupLog {
 
 该函数接收三个参数：日志级别、日志对象和默认处理程序。日志对象至少有一个 `code` 和一个 `message` 属性，允许你控制如何处理不同类型的日志。其他属性根据日志类型添加。参见 [`utils/logs.ts`](https://github.com/rollup/rollup/blob/master/src/utils/logs.ts)，查看内置错误和日志的完整列表，以及它们的代码和属性。
 
+<<<<<<< HEAD
 如果不调用默认处理程序，日志将不会打印到控制台。此外，您可以通过调用不同级别的默认处理程序来改变日志级别。使用附加级别 `"error"` 将把日志转换为一个抛出的错误，该错误具有附加的所有日志属性。
+=======
+When Rollup adds plugin or location information to `message`, it preserves the text before these prefixes in `originalMessage`. Custom formatters can use `log.originalMessage ?? log.message` to read that text, including for logs that do not need prefixes. Forwarding a log or turning it into an error preserves `originalMessage`; the formatted `message` and default output stay unchanged.
+
+If the default handler is not invoked, the log will not be printed to the console. Moreover, you can change the log level by invoking the default handler with a different level. Using the additional level `"error"` will turn the log into a thrown error that has all properties of the log attached.
+>>>>>>> 026168f4c78ef368e506b82cdaaff502c4dd9be1
 
 ```js twoslash
 // rollup.config.js
@@ -2871,7 +2884,13 @@ const element = angular.element;
 
 该选项用于决定是否收集打包执行耗时。当使用命令行或者配置文件时，将会展示与当前构建过程有关的详细指标。当在 [JavaScript API](../javascript-api/index.md) 中使用时，返回的 bundle 对象将包含额外的 `getTimings()` 函数，可以随时调用该函数来获取所有累计的指标。
 
+<<<<<<< HEAD
 `getTimings()` 函数返回以下对象形式：
+=======
+Note that plugin hook timings only include the synchronous time spent in a hook until it first yields to the event loop. Time spent in asynchronous hooks running in parallel is not attributed, as those timings would be misleading.
+
+`getTimings()` returns an object of the following form:
+>>>>>>> 026168f4c78ef368e506b82cdaaff502c4dd9be1
 
 ```
 {
