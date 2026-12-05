@@ -48,7 +48,12 @@ rollup --config rollup.config.ts --configPlugin typescript
 export default {
 	// 核心输入选项
 	external,
+<<<<<<< HEAD
 	input, // 有条件地需要
+=======
+	input, // conditionally required
+	jsx,
+>>>>>>> f7026ae74d6bf9927402a937bd7c46e0e927bc63
 	plugins,
 
 	// 进阶输入选项
@@ -72,6 +77,7 @@ export default {
 	experimentalCacheExpiry,
 	experimentalLogSideEffects,
 	experimentalMinChunkSize,
+	fs,
 	perf,
 
 	// 必需（可以是数组，用于描述多个输出）
@@ -116,6 +122,7 @@ export default {
 		sourcemapIgnoreList,
 		sourcemapPathTransform,
 		validate,
+		virtualDirname,
 
 		// 危险区域
 		amd,
@@ -125,6 +132,7 @@ export default {
 		freeze,
 		indent,
 		noConflict,
+		reexportProtoFromExternal,
 		sanitizeFileName,
 		strict,
 		systemNullSetters,
@@ -589,7 +597,13 @@ import foo from '-';
 
 在任何文件中，都可以提示 Rollup 尝试从 `stdin` 读取导入的文件，并将默认导出分配给 `foo`。你可以向 Rollup 传递 [`--no-stdin`](#no-stdin) CLI 标志，将 `-` 视为常规文件名。
 
+<<<<<<< HEAD
 由于某些插件依赖于文件扩展名来处理文件，你可以通过 `--stdin=ext` 指定 stdin 的文件扩展名，其中 `ext` 是所需的扩展名。在这种情况下，虚拟文件名将为 `-.ext`：
+=======
+To pass stdin as the entry point explicitly, use `-` as the input, e.g. `echo "export const foo = 42;" | rollup --input - --format es`. A `-` passed to `--file` is a regular file name, so `rollup main.js --file -` writes the bundle to a file called `-`.
+
+As some plugins rely on file extensions to process files, you can specify a file extension for stdin via `--stdin=ext` where `ext` is the desired extension. In that case, the virtual file name will be `-.ext`:
+>>>>>>> f7026ae74d6bf9927402a937bd7c46e0e927bc63
 
 ```shell
 echo '{"foo": 42, "bar": "ok"}' | rollup --stdin=json -p json

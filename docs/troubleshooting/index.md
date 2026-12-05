@@ -8,7 +8,13 @@ title: 故障排除
 
 如果你遇到困难，请尝试在 [Rollup Discord](https://is.gd/rollup_chat) 上讨论该问题或将问题发布到 [Stackoverflow](https://stackoverflow.com/questions/tagged/rollupjs). 如果你发现了 bug，或者 Rollup 不能满足你的需求，可以尝试提 [issue](https://github.com/rollup/rollup/issues)。最后，你可以尝试在 Twitter 上联系 [@RollupJS](https://twitter.com/RollupJS) 。
 
+<<<<<<< HEAD
 ## 避免使用 `eval` {#avoiding-eval}
+=======
+If you use Rollup to build code that you did not write yourself, see [Security](../security/index.md) for what Rollup does and does not guarantee and how to protect the build environment.
+
+## Avoiding `eval`
+>>>>>>> f7026ae74d6bf9927402a937bd7c46e0e927bc63
 
 你可能已经了解到在某些人看来“`eval` 是邪恶的”。但它对 Rollup 尤其有害，因为它的工作方式——不像其他将每个模块包装在函数中的模块打包器，Rollup 将所有代码放在同一个作用域内。
 
@@ -62,7 +68,13 @@ Rollup 的静态分析将随着时间的推移而改进，但它永远不会在�
 
 偶尔也有正当的理由让 `this` 有别的意思。如果你在你的包中遇到错误，你可以使用 `options.context` 和 `options.moduleContext` 来改变这种行为。
 
+<<<<<<< HEAD
 ## Warning: "Sourcemap is likely to be incorrect" {#warning-sourcemap-is-likely-to-be-incorrect}
+=======
+If a compiler generates a top-level `this` reference and its sourcemap marks that line as unmapped, Rollup shows the warning at its location in the transformed code.
+
+## Warning: "Sourcemap is likely to be incorrect"
+>>>>>>> f7026ae74d6bf9927402a937bd7c46e0e927bc63
 
 如果你为你的包（`sourcemap: true` 或 `sourcemap: 'inline'`）生成了一个 sourcemap，但你使用了一个或多个转换代码的插件，而没有生成转换所需的 sourcemap，你会看到这个警告。
 
