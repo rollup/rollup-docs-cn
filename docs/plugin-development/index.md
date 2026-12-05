@@ -58,6 +58,7 @@ export default ({
 
 ### 约定 {#conventions}
 
+<<<<<<< HEAD
 - 插件应该有一个明确的名称，并以`rollup-plugin-`作为前缀。
 - 在`package.json`中包含`rollup-plugin`关键字。
 - 插件应该被测试，我们推荐 [mocha](https://github.com/mochajs/mocha) 或 [ava](https://github.com/avajs/ava)，它们支持 Promise。
@@ -65,6 +66,15 @@ export default ({
 - 用英文文档描述你的插件。
 - 确保如果适当，你的插件输出正确的源映射。
 - 如果插件使用“虚拟模块”（例如用于辅助函数），请使用`\0`前缀模块 ID。这可以防止其他插件尝试处理它。
+=======
+- Plugins should have a clear name with `rollup-plugin-` prefix.
+- Include `rollup-plugin` keyword in `package.json`.
+- Plugins should be tested. We recommend [mocha](https://github.com/mochajs/mocha) or [ava](https://github.com/avajs/ava) which support Promises out of the box.
+- Use asynchronous methods when it is possible, e.g. `fs.readFile` instead of `fs.readFileSync`. Rollup is scheduling a lot of file system IO and other async operations in parallel. If all of those were synchronous, it would have devastating effects for the performance in large projects.
+- Document your plugin in English.
+- Make sure your plugin outputs correct source mappings if appropriate.
+- If your plugin uses 'virtual modules' (e.g. for helper functions), prefix the module ID with `\0`. This prevents other plugins from trying to process it.
+>>>>>>> f7026ae74d6bf9927402a937bd7c46e0e927bc63
 
 ## 属性 {#properties}
 
@@ -997,7 +1007,13 @@ interface OutputChunk {
 
 在 `bundle.generate()` 结束时或在 `bundle.write()` 写入文件之前立即调用。要在写入文件后修改文件，请使用 [`writeBundle`](#writebundle) 钩子。`bundle` 提供正在写入或生成的文件的完整列表以及它们的详细信息。
 
+<<<<<<< HEAD
 你可以通过在此钩子中从产物对象中删除它们来防止文件被产出。要产出其他文件，请使用 [`this.emitFile`](#this-emitfile) 插件上下文函数。
+=======
+As in [`this.getModuleInfo`](#this-getmoduleinfo), import and export names starting with `*` are listed with an additional `*` in `exports`, `importedBindings` and the `renderedExports` and `removedExports` of `modules`. This keeps them apart from `"*"` in `importedBindings`, which stands for the whole namespace, and from `"*"` followed by a module id in `exports`, which stands for an `export * from` that module. If that id starts with `*` or `\0`, there is a `\0` between the `"*"` and the id.
+
+You can prevent files from being emitted by deleting them from the bundle object in this hook. To emit additional files, use the [`this.emitFile`](#this-emitfile) plugin context function.
+>>>>>>> f7026ae74d6bf9927402a937bd7c46e0e927bc63
 
 ::: danger
 
@@ -1283,7 +1299,11 @@ type ResolveFileUrlHook = (options: {
 
 允许自定义 Rollup 如何解析由插件通过 `this.emitFile` 产出的文件的 URL。默认情况下，Rollup 将生成代码 `import.meta.ROLLUP_FILE_URL_referenceId`，该代码应正确生成产出文件的绝对 URL，独立于输出格式和代码部署的主机系统。
 
+<<<<<<< HEAD
 为此，除了 CommonJS 和 UMD 之外的所有格式都假定它们在浏览器环境中运行，其中 `URL` 和 `document` 可用。如果失败或要生成更优化的代码，则可以使用此钩子自定义此行为。为此，可以使用以下信息：
+=======
+In browsers, all formats except ES modules and SystemJS rely on `URL`, `document` and the document base URL for this, as described in [File URLs](#file-urls). In case that fails or to generate more optimized code, this hook can be used to customize this behaviour. To do that, the following information is available:
+>>>>>>> f7026ae74d6bf9927402a937bd7c46e0e927bc63
 
 - `attributes`：引用此文件的模块的导入属性。
 - `chunkId`：引用此文件的块的 ID。如果块文件名包含哈希，则此 ID 将包含占位符。如果最终出现在生成的代码中，Rollup 将使用实际文件名替换此占位符。
@@ -1320,7 +1340,11 @@ function resolveToDocumentPlugin() {
 
 允许自定义 Rollup 如何处理 `import.meta` 和 `import.meta.someProperty`，特别是 `import.meta.url`。在 ES 模块中，`import.meta` 是一个对象，`import.meta.url` 包含当前模块的 URL，例如在浏览器中为`http://server.net/bundle.js`，在 Node 中为`file:///path/to/bundle.js`。
 
+<<<<<<< HEAD
 默认情况下，对于除 ES 模块以外的格式，Rollup 将 `import.meta.url` 替换为尝试匹配此行为的代码，返回当前块的动态 URL。请注意，除 CommonJS 和 UMD 之外的所有格式都假定它们在浏览器环境中运行，其中`URL`和`document`可用。对于其他属性，`import.meta.someProperty`
+=======
+By default, for all formats except ES modules, Rollup replaces `import.meta.url` with code that attempts to match this behaviour by returning the dynamic URL of the current chunk: the loader-provided `module.meta.url` for SystemJS, `module.uri` resolved against the document base URL for AMD, or the URL of the current script or the document base URL for `iife`, `umd` and CommonJS output in browsers. The caveats described in [File URLs](#file-urls) apply to `iife`, `umd` and CommonJS and, whenever the AMD loader returns relative module URLs (the RequireJS default), to AMD as well. For other properties, `import.meta.someProperty` is replaced with `undefined` while `import.meta` is replaced with an object containing a `url` property.
+>>>>>>> f7026ae74d6bf9927402a937bd7c46e0e927bc63
 
 这种行为可以通过这个钩子进行更改，包括 ES 模块。对于每个 `import.meta<.someProperty>` 的出现，都会调用这个钩子，并传入属性的名称或者如果直接访问 `import.meta` 则为 `null`。`attributes` 参数包含模块的导入属性。例如，以下代码将使用原始模块相对路径到当前工作目录的解析 `import.meta.url`，并在运行时再次将此路径解析为当前文档的基本 URL：
 
@@ -1706,7 +1730,13 @@ interface ResolvedId {
 - 当模块已解析并解析其依赖项时，`importedIds`、`importedIdResolutions`、`dynamicallyImportedIds` 和 `dynamicallyImportedIdResolutions` 可用。这是在 `moduleParsed` 钩子中或在等待 [`this.load`](#this-load) 时使用 `resolveDependencies` 标志的情况。此时，它们将不再更改。
 - `attributes`、`meta`、`moduleSideEffects` 和 `syntheticNamedExports` 可以通过 [`load`](#load) 和 [`transform`](#transform) 钩子更改。此外，尽管大多数属性是只读的，但这些属性是可写的，并且如果在触发 `buildEnd` 钩子之前发生更改，这些更改将被捕获。不应该覆盖 `meta` 本身，但随时可以修改其属性以存储有关模块的元信息。这样做的优势是，与在插件中保持状态相比，在缓存中使用时会将 `meta` 持久化并恢复，例如当从 CLI 使用监视模式时。
 
+<<<<<<< HEAD
 如果找不到模块 ID，则返回 `null`。
+=======
+In `exports` and `exportedBindings`, `"*"` stands for an `export * from` declaration. To tell them apart, export names starting with `*` are listed with an additional `*`, e.g. `export { foo as "*" }` is listed as `"**"`.
+
+Returns `null` if the module id cannot be found.
+>>>>>>> f7026ae74d6bf9927402a937bd7c46e0e927bc63
 
 ### this.getWatchFiles {#this-getwatchfiles}
 
@@ -1995,7 +2025,21 @@ this.debug(() => generateExpensiveDebugLog());
 
 ## 文件 URLs {#file-urls}
 
+<<<<<<< HEAD
 要在 JS 代码中引用文件 URL 引用，请使用 `import.meta.ROLLUP_FILE_URL_referenceId` 替换。这将生成依赖于输出格式的代码，并生成指向目标环境中产出的文件的 URL。请注意，除了 CommonJS 和 UMD 之外的所有格式都假定它们在浏览器环境中运行，其中 `URL` 和 `document` 可用。
+=======
+To reference a file URL reference from within JS code, use the `import.meta.ROLLUP_FILE_URL_referenceId` replacement. This will generate code that depends on the output format and generates a URL that points to the emitted file in the target environment.
+
+For `iife`, `umd` and CommonJS output in browsers, the URL is resolved against the URL of the currently executing script, falling back to `document.baseURI`. For `amd`, the path is resolved via `require.toUrl` and the result against `document.baseURI`, so an injected `<base>` affects it whenever the loader returns relative URLs, which RequireJS does unless `baseUrl` is absolute. ES modules and SystemJS instead use the module URL provided by the runtime or loader and are not affected. The script URL is only available while the chunk executes: when an emitted file URL is resolved later, for example in an asynchronous callback, `document.currentScript` is `null` and the path is resolved relative to the document instead of the chunk. In contrast, `import.meta.url` in `iife`, `umd` and CommonJS output captures the executing script once, when the chunk's code starts running, so later reads still return the script URL, although reading its `src` still follows the current document base URL. If no script with a `src` is executing at that point — for example when an AMD loader runs the `umd` factory after the script has executed, or when CommonJS code is required lazily — the chunk's file name is resolved against `document.baseURI`.
+
+::: warning
+
+Browsers resolve the `src` of a script element against the document base URL that is active when it is read, not against the URL the script was loaded from. An attacker who can inject a `<base>` element — plain HTML is enough, no script execution required — can therefore make the generated code resolve emitted files against their origin. If such a URL is used to load a script, that script runs in your page.
+
+Restrict `<base>` elements with a `base-uri` Content Security Policy such as `base-uri 'none'`, and strip `<base>` from untrusted HTML. Alternatively, resolve against an explicit absolute URL: use [`resolveFileUrl`](#resolvefileurl) for emitted files and [`resolveImportMeta`](#resolveimportmeta) for `import.meta.url`, as neither hook covers the other's references. You can also emit ES modules or SystemJS instead. Avoid passing URLs derived from `import.meta.url` or emitted files to script loading APIs.
+
+:::
+>>>>>>> f7026ae74d6bf9927402a937bd7c46e0e927bc63
 
 以下示例将检测 `.svg` 文件的导入，将导入的文件作为资源产出，并返回它们的 URL，例如用作 `img` 标签的 `src` 属性：
 
