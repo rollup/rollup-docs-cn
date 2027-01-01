@@ -7,16 +7,13 @@ import {
 import { type HasEffectsContext, type InclusionContext } from '../ExecutionContext';
 import { UNKNOWN_PATH } from '../utils/PathTracker';
 import type Identifier from './Identifier';
+import type * as nodes from './node-unions';
 import type * as NodeType from './NodeType';
-import {
-	doNotDeoptimize,
-	type IncludeChildren,
-	StatementBase,
-	type StatementNode
-} from './shared/Node';
+import { doNotDeoptimize, type IncludeChildren, NodeBase } from './shared/Node';
 
-export default class LabeledStatement extends StatementBase {
-	declare body: StatementNode;
+export default class LabeledStatement extends NodeBase {
+	declare parent: nodes.LabeledStatementParent;
+	declare body: nodes.Statement;
 	declare label: Identifier;
 	declare type: NodeType.tLabeledStatement;
 
@@ -42,7 +39,7 @@ export default class LabeledStatement extends StatementBase {
 		if (!this.included) this.includeNode(context);
 		const { brokenFlow, includedLabels } = context;
 		context.includedLabels = new Set<string>();
-		this.body.include(context, includeChildrenRecursively);
+		this.body.include(context, includeChildrenRecursively, { asSingleStatement: true });
 		if (includeChildrenRecursively || context.includedLabels.has(this.label.name)) {
 			this.label.include(context, includeChildrenRecursively);
 			context.includedLabels.delete(this.label.name);

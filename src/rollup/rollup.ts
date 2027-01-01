@@ -101,6 +101,23 @@ export async function rollupInternal(
 
 	timeEnd('BUILD', 1);
 
+	let outputError: Error | undefined;
+
+	const generateOutput = async (isWrite: boolean, rawOutputOptions: OutputOptions) => {
+		try {
+			return await handleGenerateWrite(
+				isWrite,
+				inputOptions,
+				unsetInputOptions,
+				rawOutputOptions,
+				graph
+			);
+		} catch (error_: any) {
+			outputError ??= error_;
+			throw error_;
+		}
+	};
+
 	const result: RollupBuild = {
 		get cache() {
 			return useCache ? graph.getCache() : undefined;
@@ -110,7 +127,11 @@ export async function rollupInternal(
 
 			result.closed = true;
 
-			await graph.pluginDriver.hookParallel('closeBundle', []);
+			await graph.pluginDriver
+				.hookParallel('closeBundle', outputError ? [outputError] : [])
+				.catch(closeBundleError => {
+					if (!outputError) throw closeBundleError;
+				});
 		},
 		closed: false,
 		async [Symbol.asyncDispose]() {
@@ -119,7 +140,7 @@ export async function rollupInternal(
 		async generate(rawOutputOptions: OutputOptions) {
 			if (result.closed) return error(logAlreadyClosed());
 
-			return handleGenerateWrite(false, inputOptions, unsetInputOptions, rawOutputOptions, graph);
+			return generateOutput(false, rawOutputOptions);
 		},
 		get watchFiles() {
 			return Object.keys(graph.watchFiles);
@@ -127,7 +148,7 @@ export async function rollupInternal(
 		async write(rawOutputOptions: OutputOptions) {
 			if (result.closed) return error(logAlreadyClosed());
 
-			return handleGenerateWrite(true, inputOptions, unsetInputOptions, rawOutputOptions, graph);
+			return generateOutput(true, rawOutputOptions);
 		}
 	};
 	if (inputOptions.perf) result.getTimings = getTimings;
@@ -213,14 +234,12 @@ async function handleGenerateWrite(
 				return error(logMissingFileOrDirOption());
 			}
 			await Promise.all(
-				Object.values(generated).map(chunk =>
-					graph.fileOperationQueue.run(() => writeOutputFile(chunk, outputOptions, inputOptions))
-				)
+				Object.values(generated).map(chunk => writeOutputFile(chunk, outputOptions, inputOptions))
 			);
 			await outputPluginDriver.hookParallel('writeBundle', [outputOptions, generated]);
 			timeEnd('WRITE', 1);
 		}
-		return createOutput(generated);
+		return createOutput(generated, bundle.inputIndexByFileName);
 	});
 }
 
@@ -277,7 +296,10 @@ function getOutputOptions(
 	);
 }
 
-function createOutput(outputBundle: OutputBundle): RollupOutput {
+function createOutput(
+	outputBundle: OutputBundle,
+	inputIndexByFileName: ReadonlyMap<string, number>
+): RollupOutput {
 	return {
 		output: (
 			Object.values(outputBundle).filter(outputFile => Object.keys(outputFile).length > 0) as (
@@ -285,7 +307,9 @@ function createOutput(outputBundle: OutputBundle): RollupOutput {
 			)[]
 		).sort(
 			(outputFileA, outputFileB) =>
-				getSortingFileType(outputFileA) - getSortingFileType(outputFileB)
+				getSortingFileType(outputFileA) - getSortingFileType(outputFileB) ||
+				(inputIndexByFileName.get(outputFileA.fileName) ?? Number.MAX_SAFE_INTEGER) -
+					(inputIndexByFileName.get(outputFileB.fileName) ?? Number.MAX_SAFE_INTEGER)
 		) as [OutputChunk, ...(OutputChunk | OutputAsset)[]]
 	};
 }

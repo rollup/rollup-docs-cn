@@ -85,9 +85,7 @@ const bindingsByPlatformAndArch = {
 	win32: {
 		arm64: { base: 'win32-arm64-msvc' },
 		ia32: { base: 'win32-ia32-msvc' },
-		x64: {
-			base: isMingw32() ? 'win32-x64-gnu' : 'win32-x64-msvc'
-		}
+		x64: { base: 'win32-x64-msvc', mingw: 'win32-x64-gnu' }
 	}
 };
 
@@ -136,12 +134,16 @@ const nativeModule = requireWithFriendlyError(
 	existsSync(path.join(__dirname, localName)) ? localName : `@rollup/rollup-${packageBase}`
 );
 
-const { parse, parseAsync, xxhashBase64Url, xxhashBase36, xxhashBase16 } = nativeModule;
+const { parse, parseAsync, parseAndWalk, xxhashBase64Url, xxhashBase36, xxhashBase16 } =
+	nativeModule;
 
 function getPackageBase() {
 	const imported = bindingsByPlatformAndArch[platform]?.[arch];
 	if (!imported) {
 		throwUnsupportedError(false);
+	}
+	if ('mingw' in imported && isMingw32()) {
+		return imported.mingw;
 	}
 	if ('musl' in imported && isMusl()) {
 		return imported.musl || throwUnsupportedError(true);
@@ -169,6 +171,7 @@ If this is important to you, please consider supporting Rollup to make a native 
 
 module.exports.parse = parse;
 module.exports.parseAsync = parseAsync;
+module.exports.parseAndWalk = parseAndWalk;
 module.exports.xxhashBase64Url = xxhashBase64Url;
 module.exports.xxhashBase36 = xxhashBase36;
 module.exports.xxhashBase16 = xxhashBase16;

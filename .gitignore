@@ -15,7 +15,6 @@ test/hooks/tmp
 test/tmp
 test/typescript/typings
 perf/
-.nyc_output/
 .github_token
 .temp
 docs/.vitepress/graphs/*.mmd
@@ -25,6 +24,7 @@ target
 /wasm/*
 !/wasm/*.d.ts
 /wasm-node/
+/npm/*/LICENSE.md
 mise.toml
 .opencode
 tmp

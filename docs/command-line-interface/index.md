@@ -34,7 +34,11 @@ export default {
 rollup --config rollup.config.ts --configPlugin typescript
 ```
 
+<<<<<<< HEAD
 使用 `--configPlugin` 选项将始终强制将你的配置文件先转换为 CommonJS 格式。同时，查看 [Config Intellisense](#config-intellisense) 以获取在配置文件中使用 TypeScript 类型定义的更多方法。
+=======
+Using the `--configPlugin` option will always make Rollup transpile your config file first, by default to an ES module. To transpile it to CommonJS instead, also pass the [`--bundleConfigAsCjs`](#bundleconfigascjs) option. Also have a look at [Config Intellisense](#config-intellisense) for more ways to use TypeScript typings in your config files.
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 配置文件支持下面列出的选项。有关每个选项的详细信息，请参阅[选项大全](../configuration-options/index.md)：
 
@@ -48,11 +52,17 @@ rollup --config rollup.config.ts --configPlugin typescript
 export default {
 	// 核心输入选项
 	external,
+<<<<<<< HEAD
 	input, // 有条件地需要
+=======
+	input, // conditionally required
+	jsx,
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 	plugins,
 
 	// 进阶输入选项
 	cache,
+	fs,
 	logLevel,
 	makeAbsoluteExternalsRelative,
 	maxParallelFileOps,
@@ -71,7 +81,6 @@ export default {
 	// 实验性
 	experimentalCacheExpiry,
 	experimentalLogSideEffects,
-	experimentalMinChunkSize,
 	perf,
 
 	// 必需（可以是数组，用于描述多个输出）
@@ -97,7 +106,6 @@ export default {
 		generatedCode,
 		hashCharacters,
 		hoistTransitiveImports,
-		importAttributesKey,
 		inlineDynamicImports,
 		interop,
 		intro,
@@ -115,7 +123,9 @@ export default {
 		sourcemapFileNames,
 		sourcemapIgnoreList,
 		sourcemapPathTransform,
+		sourcemapScopes,
 		validate,
+		virtualDirname,
 
 		// 危险区域
 		amd,
@@ -125,6 +135,7 @@ export default {
 		freeze,
 		indent,
 		noConflict,
+		reexportProtoFromExternal,
 		sanitizeFileName,
 		strict,
 		systemNullSetters,
@@ -199,9 +210,15 @@ export default Promise.all([fetch('get-config-1'), fetch('get-config-2')]);
 # 向 Rollup 传递自定义配置文件位置
 rollup --config my.config.js
 
+<<<<<<< HEAD
 # 如果你没有传递文件名，Rollup 将会尝试
 # 按照以下顺序加载配置文件：
 # rollup.config.mjs -> rollup.config.cjs -> rollup.config.js
+=======
+# if you do not pass a file name, Rollup will try to load
+# configuration files in the following order:
+# rollup.config.mjs -> rollup.config.cjs -> rollup.config.ts -> rollup.config.js
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 rollup --config
 ```
 
@@ -322,27 +339,42 @@ export default {
 
 ### 导入 package.json {#importing-packagejson}
 
+<<<<<<< HEAD
 导入你的 package 文件可能很有用，例如自动将你的依赖项标记为 “external”。根据你的 Node 版本，有不同的方法来实现此目的：
 
 - 对于 Node 18.20+，你可以使用导入断言
+=======
+It can be useful to import your package file to e.g. mark your dependencies as "external" automatically. You can use an import attribute for that:
 
-  ```js twoslash
-  import pkg from './package.json' with { type: 'json' };
+```js twoslash
+import pkg from './package.json' with { type: 'json' };
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
-  export default {
-  	// Mark package dependencies as "external". Rest of configuration
-  	// omitted.
-  	external: Object.keys(pkg.dependencies)
-  };
-  ```
+export default {
+	// Mark package dependencies as "external". Rest of configuration
+	// omitted.
+	external: Object.keys(pkg.dependencies)
+};
+```
 
+Alternatively, you can read and parse the file directly from disk:
+
+<<<<<<< HEAD
 - 对于旧一些的 Node 版本，你可以使用 `createRequire`
+=======
+```js twoslash
+// rollup.config.mjs
+import { readFileSync } from 'node:fs';
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
-  ```js twoslash
-  import { createRequire } from 'node:module';
-  const require = createRequire(import.meta.url);
-  const pkg = require('./package.json');
+// Use import.meta.url to make the path relative to the current source
+// file instead of process.cwd(). For more information:
+// https://nodejs.org/docs/latest/api/esm.html#importmetaurl
+const packageJson = JSON.parse(
+	readFileSync(new URL('./package.json', import.meta.url), 'utf-8')
+);
 
+<<<<<<< HEAD
   // ...
   ```
 
@@ -361,6 +393,10 @@ export default {
 
   // ...
   ```
+=======
+// ...
+```
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 ## 命令行标志 {#command-line-flags}
 
@@ -565,7 +601,21 @@ rollup -i input.js -f es -p 'terser={output: {beautify: true, indent_level: 2}}'
 
 _注意：在观察模式下，Rollup 的命令行界面将设置 `ROLLUP_WATCH` 环境变量为 `"true"`，其他进程可以进行检查。插件应该检查 [`this.meta.watchMode`](../plugin-development/index.md#this-meta)，它独立于命令行界面。_
 
+<<<<<<< HEAD
 ### `--watch.onStart <cmd>`，`--watch.onBundleStart <cmd>`，`--watch.onBundleEnd <cmd>`，`--watch.onEnd <cmd>`，`--watch.onError <cmd>` {#watchonstart-cmd-watchonbundlestart-cmd-watchonbundleend-cmd-watchonend-cmd-watchonerror-cmd}
+=======
+### `--watch.logFileEvents`
+
+With `--watch`, log file changes to stderr to help track down unexpected rebuilds. Each line includes the time, the event (`create`, `update` or `delete`) and the path relative to the working directory.
+
+Rollup leaves the terminal history visible instead of clearing the screen on each rebuild. [`--silent`](#silent) suppresses these messages. This flag is only available on the command line, not in the `watch` configuration object.
+
+```shell
+rollup -c --watch --watch.logFileEvents
+```
+
+### `--watch.onStart <cmd>`, `--watch.onBundleStart <cmd>`, `--watch.onBundleEnd <cmd>`, `--watch.onEnd <cmd>`, `--watch.onError <cmd>`
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 在监视模式下，为监视事件代码运行一个 shell 命令 `<cmd>`。另请参见 [rollup.watch](../javascript-api/index.md#rollup-watch)。
 
@@ -589,7 +639,13 @@ import foo from '-';
 
 在任何文件中，都可以提示 Rollup 尝试从 `stdin` 读取导入的文件，并将默认导出分配给 `foo`。你可以向 Rollup 传递 [`--no-stdin`](#no-stdin) CLI 标志，将 `-` 视为常规文件名。
 
+<<<<<<< HEAD
 由于某些插件依赖于文件扩展名来处理文件，你可以通过 `--stdin=ext` 指定 stdin 的文件扩展名，其中 `ext` 是所需的扩展名。在这种情况下，虚拟文件名将为 `-.ext`：
+=======
+To pass stdin as the entry point explicitly, use `-` as the input, e.g. `echo "export const foo = 42;" | rollup --input - --format es`. A `-` passed to `--file` is a regular file name, so `rollup main.js --file -` writes the bundle to a file called `-`.
+
+As some plugins rely on file extensions to process files, you can specify a file extension for stdin via `--stdin=ext` where `ext` is the desired extension. In that case, the virtual file name will be `-.ext`:
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 ```shell
 echo '{"foo": 42, "bar": "ok"}' | rollup --stdin=json -p json

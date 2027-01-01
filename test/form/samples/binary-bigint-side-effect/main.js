@@ -1,0 +1,32 @@
+1n + 1;
+1n >>> 1n;
+1n / 0n;
+1n - '1';
+1n * null;
+1n + true;
+1n - /a/;
+true - 1n;
+console.log(void (1n | 1));
+
+1n + 1n;
+1n + '1';
+1n + /a/;
+1n + '';
+/a/ + 1n;
+1n < 1;
+1n == 1;
+1n === 1;
+1n / 1n;
+1n + globalThis.unknown;
+globalThis.unknown + 1n;
+console.log(void (1n * 2n));
+
+const count = 2n;
+const increment = 1n;
+const unit = ' items';
+const pattern = / items/;
+count + increment;
+count + unit;
+count + pattern;
+count < 1;
+count + globalThis.unknown;

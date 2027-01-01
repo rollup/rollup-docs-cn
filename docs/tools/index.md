@@ -79,7 +79,13 @@ export default {
 
 [@rollup/plugin-commonjs](https://github.com/rollup/plugins/tree/master/packages/commonjs) 插件就是用来做这件事的。
 
+<<<<<<< HEAD
 请注意，大多数情况下，`@rollup/plugin-commonjs` 应该放在转换模块的其他插件之前 - 这是为了防止其他插件对 CommonJS 检测产生影响。一个例外是 Babel 插件，如果你使用它，请将它放在 commonjs 插件之前。
+=======
+Run `@rollup/plugin-commonjs` before plugins that might change the syntax it uses to detect CommonJS modules. In a typical configuration with `@rollup/plugin-babel`, put `commonjs()` before `babel()`, as shown in the [Babel plugin guide](https://github.com/rollup/plugins/tree/master/packages/babel#using-with-rollupplugin-commonjs).
+
+If you configure the CommonJS plugin to process files it cannot parse, such as TypeScript files, transpile those files to JavaScript first. See the [CommonJS plugin's `extensions` option](https://github.com/rollup/plugins/tree/master/packages/commonjs#extensions).
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 ## 对等依赖 {#peer-dependencies}
 

@@ -4,9 +4,10 @@ import type { RenderOptions } from '../../utils/renderHelpers';
 import type { InclusionContext } from '../ExecutionContext';
 import type { ObjectPath } from '../utils/PathTracker';
 import { EMPTY_PATH } from '../utils/PathTracker';
-import type JSXMemberExpression from './JSXMemberExpression';
+import type * as nodes from './node-unions';
 import type * as NodeType from './NodeType';
 import IdentifierBase from './shared/IdentifierBase';
+import { getTopLevelThisAlias, includeThisPathInObjectLiteral } from './ThisExpression';
 
 const enum IdentifierType {
 	Reference,
@@ -15,16 +16,21 @@ const enum IdentifierType {
 }
 
 export default class JSXIdentifier extends IdentifierBase {
+	declare parent: nodes.JSXIdentifierParent;
 	declare type: NodeType.tJSXIdentifier;
 	declare name: string;
 
 	private isNativeElement = false;
+	private thisAlias: string | null = null;
 
 	bind(): void {
 		const type = this.getType();
 		if (type === IdentifierType.Reference) {
 			this.variable = this.scope.findVariable(this.name);
 			this.variable.addReference(this);
+			if (this.name === 'this') {
+				this.thisAlias = getTopLevelThisAlias(this.scope, this.start);
+			}
 		} else if (type === IdentifierType.NativeElementName) {
 			this.isNativeElement = true;
 		}
@@ -51,6 +57,9 @@ export default class JSXIdentifier extends IdentifierBase {
 		} else if (path.length > 0) {
 			this.variable?.includePath(path, context);
 		}
+		if (this.name === 'this' && this.variable) {
+			includeThisPathInObjectLiteral(this.scope, this.variable, path, context);
+		}
 	}
 
 	render(
@@ -58,7 +67,10 @@ export default class JSXIdentifier extends IdentifierBase {
 		{ snippets: { getPropertyAccess }, useOriginalName }: RenderOptions
 	): void {
 		if (this.variable) {
-			const name = this.variable.getName(getPropertyAccess, useOriginalName);
+			const name =
+				this.name === 'this'
+					? (this.thisAlias ?? this.name)
+					: this.variable.getName(getPropertyAccess, useOriginalName);
 
 			if (name !== this.name) {
 				code.overwrite(this.start, this.end, name, {
@@ -83,16 +95,14 @@ export default class JSXIdentifier extends IdentifierBase {
 					: IdentifierType.NativeElementName;
 			}
 			case 'JSXMemberExpression': {
-				return (this.parent as JSXMemberExpression).object === this
-					? IdentifierType.Reference
-					: IdentifierType.Other;
+				return this.parent.object === this ? IdentifierType.Reference : IdentifierType.Other;
 			}
 			case 'JSXAttribute':
 			case 'JSXNamespacedName': {
 				return IdentifierType.Other;
 			}
 			default: {
-				/* istanbul ignore next */
+				/* istanbul ignore next */ // @ts-expect-error There should be no valid parent type
 				throw new Error(`Unexpected parent node type for JSXIdentifier: ${this.parent.type}`);
 			}
 		}

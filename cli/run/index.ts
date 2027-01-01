@@ -1,15 +1,14 @@
-import { env } from 'node:process';
 import type { MergedRollupOptions } from '../../src/rollup/types';
 import { logDuplicateImportOptions, logFailAfterWarnings } from '../../src/utils/logs';
 import { isWatchEnabled } from '../../src/utils/options/mergeOptions';
 import { getAliasName } from '../../src/utils/relativeId';
-import { loadFsEvents } from '../../src/watch/fsevents-importer';
 import { handleError } from '../logging';
 import build from './build';
 import { getConfigPath } from './getConfigPath';
 import { loadConfigFile } from './loadConfigFile';
 import type { BatchWarnings } from './loadConfigFileType';
 import loadConfigFromCommand from './loadConfigFromCommand';
+import { setEnvironment } from './setEnvironment';
 
 export default async function runRollup(command: Record<string, any>): Promise<void> {
 	let inputSource;
@@ -26,36 +25,18 @@ export default async function runRollup(command: Record<string, any>): Promise<v
 
 	if (inputSource && inputSource.length > 0) {
 		if (inputSource.some((input: string) => input.includes('='))) {
-			command.input = {};
-			for (const input of inputSource) {
-				const equalsIndex = input.indexOf('=');
-				const value = input.slice(Math.max(0, equalsIndex + 1));
-				const key = input.slice(0, Math.max(0, equalsIndex)) || getAliasName(input);
-
-				command.input[key] = value;
-			}
+			command.input = getNamedInputs(inputSource);
 		} else {
 			command.input = inputSource;
 		}
 	}
 
-	if (command.environment) {
-		const environment = Array.isArray(command.environment)
-			? command.environment
-			: [command.environment];
+	setEnvironment(command.environment);
 
-		for (const argument of environment) {
-			for (const pair of argument.split(',')) {
-				const [key, ...value] = pair.split(':');
-				env[key] = value.length === 0 ? String(true) : value.join(':');
-			}
-		}
-	}
-
+	const logFileEvents = extractWatchLogFileEvents(command);
 	if (isWatchEnabled(command.watch)) {
-		await loadFsEvents();
 		const { watch } = await import('./watch-cli');
-		await watch(command);
+		await watch(command, logFileEvents);
 	} else {
 		try {
 			const { options, warnings } = await getConfigs(command);
@@ -80,6 +61,74 @@ export default async function runRollup(command: Record<string, any>): Promise<v
 		} catch (error: any) {
 			handleError(error);
 		}
+	}
+}
+
+// Explicit names are kept. Unnamed inputs then claim the alias of their file
+// name in input order, and only inputs that lose that claim get a numeric
+// suffix, so a generated suffix never takes the name of another input's file.
+function getNamedInputs(inputSource: string[]): Record<string, string> {
+	const inputs = inputSource.map(input => {
+		const equalsIndex = input.indexOf('=');
+		return {
+			input,
+			name: equalsIndex > 0 ? input.slice(0, equalsIndex) : undefined,
+			value: input.slice(equalsIndex + 1)
+		};
+	});
+	const valuesByUsedName = new Map<string, string>();
+	for (const { name, value } of inputs) {
+		if (name !== undefined) {
+			valuesByUsedName.set(name, value);
+		}
+	}
+	const entries: [name: string, value: string][] = [];
+	const collidingInputs: number[] = [];
+	for (const [index, { input, name, value }] of inputs.entries()) {
+		if (name !== undefined) {
+			entries[index] = [name, value];
+			continue;
+		}
+		const aliasName = getAliasName(input);
+		if (!valuesByUsedName.has(aliasName) || valuesByUsedName.get(aliasName) === value) {
+			valuesByUsedName.set(aliasName, value);
+			entries[index] = [aliasName, value];
+		} else {
+			collidingInputs.push(index);
+		}
+	}
+	for (const index of collidingInputs) {
+		const { input, value } = inputs[index];
+		const aliasName = getAliasName(input);
+		let uniqueName = aliasName;
+		for (
+			let suffix = 2;
+			valuesByUsedName.has(uniqueName) && valuesByUsedName.get(uniqueName) !== value;
+			suffix++
+		) {
+			uniqueName = aliasName + suffix;
+		}
+		valuesByUsedName.set(uniqueName, value);
+		entries[index] = [uniqueName, value];
+	}
+	return Object.fromEntries(entries);
+}
+
+function extractWatchLogFileEvents(command: Record<string, any>): boolean {
+	let logFileEvents = false;
+	const watch = command.watch;
+	if (watch !== undefined) {
+		command.watch = Array.isArray(watch) ? watch.map(extractOption) : extractOption(watch);
+	}
+	return logFileEvents;
+
+	function extractOption(option: unknown): unknown {
+		if (option && typeof option === 'object' && 'logFileEvents' in option) {
+			const { logFileEvents: enabled, ...watchOptions } = option;
+			logFileEvents = enabled === true;
+			return watchOptions;
+		}
+		return option;
 	}
 }
 

@@ -1,9 +1,17 @@
 import { relative } from '../../browser/src/path';
-import { basename, dirname, extname, isAbsolute, normalize, resolve } from './path';
+import { basename, dirname, extname, isAbsolute, isRelative, normalize, resolve } from './path';
 
 export function getAliasName(id: string): string {
 	const base = basename(id);
 	return base.slice(0, Math.max(0, base.length - extname(id).length));
+}
+
+export function getDynamicAliasName(id: string): string {
+	const aliasName = getAliasName(id);
+	if (aliasName !== 'index') return aliasName;
+	const directoryName = basename(dirname(id));
+	// with the separator, a bare drive letter and the empty name of a root path count too
+	return isPathFragment(directoryName + '/') ? aliasName : directoryName;
 }
 
 export default function relativeId(id: string): string {
@@ -12,10 +20,11 @@ export default function relativeId(id: string): string {
 }
 
 export function isPathFragment(name: string): boolean {
-	// starting with "/", "./", "../", "C:/"
-	return (
-		name[0] === '/' || (name[0] === '.' && (name[1] === '/' || name[1] === '.')) || isAbsolute(name)
-	);
+	// starting with "/", "./", "../", "C:/", their Windows backslash
+	// variants, or a lone ".."
+	// A lone "." is left to the output directory check, which reports it
+	// with a dedicated error.
+	return name !== '.' && (isRelative(normalize(name)) || isAbsolute(name));
 }
 
 const UPPER_DIR_REGEX = /^(\.\.\/)*\.\.$/;

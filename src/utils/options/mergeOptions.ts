@@ -96,17 +96,15 @@ export async function mergeOptions(
 }
 
 function getCommandOptions(rawCommandOptions: GenericConfigObject): CommandConfigObject {
-	const external =
-		rawCommandOptions.external && typeof rawCommandOptions.external === 'string'
-			? rawCommandOptions.external.split(',')
-			: [];
+	const external = splitCommaSeparatedValues(rawCommandOptions.external);
+	const globalDefinitions = splitCommaSeparatedValues(rawCommandOptions.globals);
 	return {
 		...rawCommandOptions,
 		external,
 		globals:
-			typeof rawCommandOptions.globals === 'string'
-				? rawCommandOptions.globals.split(',').reduce((globals, globalDefinition) => {
-						const [id, variableName] = globalDefinition.split(':');
+			globalDefinitions.length > 0
+				? globalDefinitions.reduce((globals, globalDefinition) => {
+						const [id, variableName] = splitAtLastColon(globalDefinition);
 						globals[id] = variableName;
 						if (!external.includes(id)) {
 							external.push(id);
@@ -115,6 +113,19 @@ function getCommandOptions(rawCommandOptions: GenericConfigObject): CommandConfi
 					}, Object.create(null))
 				: undefined
 	};
+}
+
+function splitCommaSeparatedValues(optionValue: unknown): string[] {
+	return ensureArray(optionValue)
+		.filter((value): value is string => typeof value === 'string')
+		.flatMap(value => value.split(','));
+}
+
+function splitAtLastColon(globalDefinition: string): [id: string, variableName?: string] {
+	const separatorIndex = globalDefinition.lastIndexOf(':');
+	return separatorIndex === -1
+		? [globalDefinition]
+		: [globalDefinition.slice(0, separatorIndex), globalDefinition.slice(separatorIndex + 1)];
 }
 
 type CompleteInputOptions<U extends keyof InputOptions> = {
@@ -171,8 +182,8 @@ function mergeInputOptions(
 const getExternal = (config: InputOptions, overrides: CommandConfigObject): ExternalOption => {
 	const configExternal = config.external;
 	return typeof configExternal === 'function'
-		? (source: string, importer: string | undefined, isResolved: boolean) =>
-				configExternal(source, importer, isResolved) || overrides.external.includes(source)
+		? (source, importer, isResolved, options) =>
+				configExternal(source, importer, isResolved, options) || overrides.external.includes(source)
 		: [...ensureArray(configExternal), ...overrides.external];
 };
 
@@ -242,7 +253,6 @@ async function mergeOutputOptions(
 		experimentalMinChunkSize: getOption('experimentalMinChunkSize'),
 		exports: getOption('exports'),
 		extend: getOption('extend'),
-		externalImportAssertions: getOption('externalImportAssertions'),
 		externalImportAttributes: getOption('externalImportAttributes'),
 		externalLiveBindings: getOption('externalLiveBindings'),
 		file: getOption('file'),
@@ -288,6 +298,7 @@ async function mergeOutputOptions(
 		sourcemapFileNames: getOption('sourcemapFileNames'),
 		sourcemapIgnoreList: getOption('sourcemapIgnoreList'),
 		sourcemapPathTransform: getOption('sourcemapPathTransform'),
+		sourcemapScopes: getOption('sourcemapScopes'),
 		strict: getOption('strict'),
 		systemNullSetters: getOption('systemNullSetters'),
 		validate: getOption('validate'),
