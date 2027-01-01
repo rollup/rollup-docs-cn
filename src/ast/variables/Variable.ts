@@ -4,13 +4,18 @@ import type { RenderOptions } from '../../utils/renderHelpers';
 import type { HasEffectsContext, InclusionContext } from '../ExecutionContext';
 import type { NodeInteraction } from '../NodeInteractions';
 import { INTERACTION_ACCESSED } from '../NodeInteractions';
-import type CallExpression from '../nodes/CallExpression';
+import type JSXOpeningElement from '../nodes/JSXOpeningElement';
+import type JSXOpeningFragment from '../nodes/JSXOpeningFragment';
+import type MemberExpression from '../nodes/MemberExpression';
 import * as NodeType from '../nodes/NodeType';
 import { ExpressionEntity } from '../nodes/shared/Expression';
 import type IdentifierBase from '../nodes/shared/IdentifierBase';
-import type { NodeBase } from '../nodes/shared/Node';
+import type JSXElementBase from '../nodes/shared/JSXElementBase';
 import type { VariableKind } from '../nodes/shared/VariableKinds';
 import type { ObjectPath } from '../utils/PathTracker';
+
+export type UsedPlace =
+	IdentifierBase | MemberExpression | JSXElementBase | JSXOpeningElement | JSXOpeningFragment;
 
 export default class Variable extends ExpressionEntity {
 	alwaysRendered = false;
@@ -19,9 +24,9 @@ export default class Variable extends ExpressionEntity {
 	initReached = false;
 	isId = false;
 	// both NamespaceVariable and ExternalVariable can be namespaces
-	declare isNamespace?: boolean;
+	isNamespace?: boolean;
 	kind: VariableKind | null = null;
-	declare module?: Module | ExternalModule;
+	module?: Module | ExternalModule;
 	renderBaseName: string | null = null;
 	renderName: string | null = null;
 
@@ -49,6 +54,12 @@ export default class Variable extends ExpressionEntity {
 	 */
 	addReference(_identifier: IdentifierBase): void {}
 
+	isPossibleTDZ(_identifier: IdentifierBase): boolean {
+		return false;
+	}
+
+	markReferencedFrom(_usedPlace: UsedPlace): void {}
+
 	private onlyFunctionCallUsed = true;
 	/**
 	 * Check if the identifier variable is only used as function call
@@ -62,10 +73,9 @@ export default class Variable extends ExpressionEntity {
 	 * Collect the places where the identifier variable is used
 	 * @param usedPlace Where the variable is used
 	 */
-	addUsedPlace(usedPlace: NodeBase): void {
+	addUsedPlace(usedPlace: UsedPlace): void {
 		const isFunctionCall =
-			usedPlace.parent.type === NodeType.CallExpression &&
-			(usedPlace.parent as CallExpression).callee === usedPlace;
+			usedPlace.parent.type === NodeType.CallExpression && usedPlace.parent.callee === usedPlace;
 		if (!isFunctionCall && usedPlace.parent.type !== NodeType.ExportDefaultDeclaration) {
 			this.onlyFunctionCallUsed = false;
 		}
@@ -81,7 +91,7 @@ export default class Variable extends ExpressionEntity {
 
 	getBaseVariableName(): string {
 		return (
-			this.renderedLikeHoisted?.getBaseVariableName() ||
+			this.getNamingVariable()?.getBaseVariableName() ||
 			this.renderBaseName ||
 			this.renderName ||
 			this.name
@@ -98,8 +108,9 @@ export default class Variable extends ExpressionEntity {
 		if (useOriginalName?.(this)) {
 			return this.name;
 		}
-		if (this.renderedLikeHoisted) {
-			return this.renderedLikeHoisted.getName(getPropertyAccess, useOriginalName);
+		const namingVariable = this.getNamingVariable();
+		if (namingVariable) {
+			return namingVariable.getName(getPropertyAccess, useOriginalName);
 		}
 		const name = this.renderName || this.name;
 		return this.renderBaseName ? `${this.renderBaseName}${getPropertyAccess(name)}` : name;
@@ -125,11 +136,20 @@ export default class Variable extends ExpressionEntity {
 	}
 
 	/**
-	 * Links the rendered name of this variable to another variable and includes
-	 * this variable if the other variable is included.
+	 * Links this variable to a hoisted variable. Including this variable then
+	 * includes the hoisted variable, and while the hoisted variable renders as an
+	 * identifier, this variable renders with its name.
 	 */
 	renderLikeHoisted(variable: Variable): void {
 		this.renderedLikeHoisted = variable;
+	}
+
+	getHoistedVariable(): Variable | undefined {
+		return this.renderedLikeHoisted;
+	}
+
+	private getNamingVariable(): Variable | undefined {
+		return this.renderedLikeHoisted?.renderBaseName === null ? this.renderedLikeHoisted : undefined;
 	}
 
 	markCalledFromTryStatement(): void {}

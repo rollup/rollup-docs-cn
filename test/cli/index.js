@@ -9,6 +9,7 @@ const {
 	runTestSuiteWithSamples,
 	assertDirectoriesAreEqual
 } = require('../testHelpers.js');
+const { assertSourcemapScopesInDirectoryAreValid } = require('../helpers/decodedScopes.js');
 
 const cwd = process.cwd();
 const rollupBinary = `${path.resolve(__dirname, '../../dist/bin')}${path.sep}rollup`;
@@ -56,7 +57,12 @@ async function runTest(config) {
 
 		const spawnOptions = {
 			timeout: 40_000,
-			env: { ...process.env, FORCE_COLOR: '0', ...config.env },
+			env: {
+				...process.env,
+				FORCE_COLOR: '0',
+				NODE_OPTIONS: [process.env.NODE_OPTIONS, '--enable-source-maps'].filter(Boolean).join(' '),
+				...config.env
+			},
 			killSignal: 'SIGKILL'
 		};
 		const childProcess = config.spawnArgs
@@ -161,6 +167,7 @@ async function runTest(config) {
 					return resolve();
 				}
 				if (existsSync('_expected') && statSync('_expected').isDirectory()) {
+					assertSourcemapScopesInDirectoryAreValid('_actual');
 					assertDirectoriesAreEqual('_actual', '_expected');
 					return resolve();
 				}

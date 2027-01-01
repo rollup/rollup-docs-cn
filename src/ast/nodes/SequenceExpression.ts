@@ -12,18 +12,19 @@ import type { HasEffectsContext, InclusionContext } from '../ExecutionContext';
 import type { NodeInteraction } from '../NodeInteractions';
 import { type EntityPathTracker, type ObjectPath } from '../utils/PathTracker';
 import ExpressionStatement from './ExpressionStatement';
+import type * as nodes from './node-unions';
 import type * as NodeType from './NodeType';
 import type { LiteralValueOrUnknown } from './shared/Expression';
 import {
 	doNotDeoptimize,
-	type ExpressionNode,
 	type IncludeChildren,
 	NodeBase,
 	onlyIncludeSelfNoDeoptimize
 } from './shared/Node';
 
 export default class SequenceExpression extends NodeBase {
-	declare expressions: ExpressionNode[];
+	declare parent: nodes.SequenceExpressionParent;
+	declare expressions: nodes.Expression[];
 	declare type: NodeType.tSequenceExpression;
 
 	deoptimizeArgumentsOnInteractionAtPath(
@@ -123,6 +124,7 @@ export default class SequenceExpression extends NodeBase {
 				const parentType = renderedParentType || this.parent.type;
 				node.render(code, options, {
 					isCalleeOfRenderedParent: isCalleeOfRenderedParent && node === lastNode,
+					preventASI,
 					renderedParentType: parentType,
 					renderedSurroundingElement: parentType
 				});

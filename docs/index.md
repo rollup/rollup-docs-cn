@@ -14,6 +14,13 @@ hero:
       text: 在 GitHub 上查看
       link: https://github.com/rollup/rollup
 features:
+  - icon:
+      src: /rollup-5.svg
+      alt: ''
+    title: Discover Rollup 5
+    details: Rollup 5 is here! Learn how to update your project.
+    link: /migration/
+    linkText: Read the migration guide
   - icon: 🌍
     title: 面向 Web 和 Node …
     details: 'Rollup支持许多输出格式：ES模块、CommonJS、UMD、SystemJS等等。不仅可以为Web打包，还可以为许多其他平台打包。'
@@ -38,6 +45,7 @@ features:
     title: 应需而变，量身定制。
     details: Rollup 并不持有偏见，丰富的插件接口和多样的配置选项使其成为定制构建流程和高级工具链的理想打包工具。
     link: /configuration-options/
+<<<<<<< HEAD
     linkText: 查看所有选项
   - icon:
       src: /vitejs-logo.svg
@@ -45,4 +53,7 @@ features:
     details: 正在开发 Web？Vite 为你预配置 Rollup，提供合理的默认设置和强大的插件，同时为你提供极速的开发服务器。
     link: https://cn.vitejs.dev/
     linkText: 查看 Vite
+=======
+    linkText: See all options
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 ---

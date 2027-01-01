@@ -12,8 +12,13 @@ title: 配置选项
 
 |  |  |
 | --: | :-- |
+<<<<<<< HEAD
 | 类型： | `(string \| RegExp)[] \| RegExp \| string \| (id: string, parentId: string, isResolved: boolean) => boolean` |
 | CLI： | `-e`/`--external <external-id,another-external-id,...>` |
+=======
+| Type: | `(string \| RegExp)[] \| RegExp \| string \| (id: string, parentId: string, isResolved: boolean, options: { attributes: Record<string, string>, importerRawId?: string, importerAttributes: Record<string, string> }) => boolean` |
+| CLI: | `-e`/`--external <external-id,another-external-id,...>` |
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 该选项用于匹配需要排除在 bundle 外部的模块，它的值可以是一个接收模块 `id` 参数并返回 `true` （表示外部依赖）或 `false` （表示非外部依赖）的函数，也可以是一个模块 ID 数组或者正则表达式。除此之外，它还可以只是单个的模块 ID 或正则表达式。被匹配的模块 ID 应该满足以下条件之一：
 
@@ -50,11 +55,22 @@ export default {
 rollup -i src/main.js ... -e foo,bar,baz
 ```
 
+<<<<<<< HEAD
 当该选项的值为函数时，它提供了三个参数 `(id, parent, isResolved)`，可以为你提供更细粒度的控制：
 
 - `id` 为相关模块 id
 - `parent` 为进行引入的模块 id
 - `isResolved` 表示 `id` 是否已被插件等解析
+=======
+When providing a function, it is called with four parameters `(id, parent, isResolved, options)` that can give you more fine-grained control:
+
+- `id` is the id of the module in question
+- `parent` is the id of the module doing the import
+- `isResolved` signals whether the `id` has been resolved by e.g. plugins
+- `options.attributes` contains the import attributes of the import
+- `options.importerRawId` is the id of the importing module without import attributes, if there is one
+- `options.importerAttributes` contains the import attributes of the importing module
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 当创建 `iife` 或 `umd` 格式的 bundle 时，你需要通过 [`output.globals`](#output-globals) 选项提供全局变量名，以替换掉外部引入。
 
@@ -94,7 +110,13 @@ console.log(x);
 
 该选项用于指定 bundle 的入口文件（例如，你的 `main.js`，`app.js` 或 `index.js` 文件）。如果值为一个入口文件的数组或一个将名称映射到入口文件的对象，那么它们将被打包到单独的输出 chunks。除非使用 [`output.file`](#output-file) 选项，否则生成的 chunk 名称将遵循 [`output.entryFileNames`](#output-entryfilenames) 选项设置。当该选项的值为对象形式时，对象的属性名将作为文件名中的 `[name]`，而对于值为数组形式，数组的值将作为入口文件名。
 
+<<<<<<< HEAD
 请注意，当选项的值使用对象形式时，可以通过在名称中添加 `/` 来将入口文件放入不同的子文件夹。以下例子将根据 `entry-a.js` 和 `entry-b/index.js`，产生至少两个入口 chunks，即 `index.js`文件将输出在 `entry-b` 文件夹中：
+=======
+Note that entry points specified here cannot carry import attributes. If you need an entry point that is imported with specific attributes (e.g. a JSON module imported with `{ type: 'json' }`), emit it from a plugin via [`this.emitFile`](../plugin-development/index.md#this-emitfile) with the `attributes` option instead.
+
+Note that it is possible when using the object form to put entry points into different sub-folders by adding a `/` to the name. The following will generate at least two entry chunks with the names `entry-a.js` and `entry-b/index.js`, i.e. the file `index.js` is placed in the folder `entry-b`:
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 ```js twoslash
 // rollup.config.js
@@ -278,7 +300,11 @@ type JsxOptions =
   console.log(/*#__PURE__*/ h('div', null, 'hello'));
   ```
 
+<<<<<<< HEAD
 - `"automatic"`：将使用 React 17 引入的 [新版 JSX 转换](https://legacy.reactjs.org/blog/2020/09/22/introducing-the-new-jsx-transform.html) 执行 JSX 转换。在此模式下，Rollup 将尝试从 [`jsx.jsxImportSource`](#jsx-jsximportsource) 导入工具函数来转换 JSX。由于存在某些边界情况，当 [使用 `key` 属性和扩展属性](https://github.com/facebook/react/issues/20031#issuecomment-710346866) 时，此模式可能仍会回退到使用 `"classic"` 转换形式。为此，你仍然可以指定 `jsx.importSource`，`jsx.factory` 和 `jsx.fragment` 来配置 `"classic"` 模式。
+=======
+- `"automatic"`: This will perform a JSX transformation using the [new JSX transform](https://legacy.reactjs.org/blog/2020/09/22/introducing-the-new-jsx-transform.html) introduced with React 17. In this mode, Rollup will try to import helpers from [`jsx.jsxImportSource`](#jsx-jsximportsource) to transform JSX. As there are certain edge cases, this mode may still fall back to using the classic transformations when [using the `key` property together with spread attributes](https://github.com/react/react/issues/20031#issuecomment-710346866). To this end, you can still specify `jsx.importSource`, `jsx.factory`, and `jsx.fragment` to configure classic mode.
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 #### jsx.factory
 
@@ -382,12 +408,23 @@ export default {
 - `umd` – 通用模块定义规范，同时支持 `amd`，`cjs` 和 `iife`
 - `system` – SystemJS 模块加载器的原生格式（别名：`systemjs`）
 
+<<<<<<< HEAD
 ### output.globals {#output-globals}
 
 |  |  |
 | --: | :-- |
 | 类型： | `{ [id: string]: string } \| ((id: string) => string)` |
 | CLI： | `-g`/`--globals <external-id:variableName,another-external-id:anotherVariableName,...>` |
+=======
+In browsers, all formats except ES modules and SystemJS resolve `import.meta.url` and emitted file URLs via the current script or the document base URL, so they depend on the document base URL. See [File URLs](../plugin-development/index.md#file-urls) for the resulting caveats.
+
+### output.globals
+
+|  |  |
+| --: | :-- |
+| Type: | `{ [id: string]: string } \| ((id: string, options: { attributes: Record<string, string> }) => string)` |
+| CLI: | `-g`/`--globals <external-id:variableName,another-external-id:anotherVariableName,...>` |
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 该选项用于在 `umd` / `iife` bundle 中，使用 `id: variableName` 键值对指定外部依赖。例如，在这样的情况下：
 
@@ -421,7 +458,11 @@ var MyBundle = (function ($) {
 */
 ```
 
+<<<<<<< HEAD
 或者，可以提供一个函数，将外部模块的 ID 变成一个全局变量名。
+=======
+Alternatively, supply a function that will turn an external module ID into a global variable name. When using the function form, the second parameter contains the import attributes of the external module. For both forms, the module is identified by its `rawId`, i.e. the id without encoded import attributes. As the object form cannot distinguish several import attribute variants of the same module, they would all share one global name; Rollup emits an `AMBIGUOUS_GLOBAL_NAME` warning in this case. Use the function form to give each variant its own global name.
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 当作为命令行参数时，该选项的值应该是以逗号分隔的 `id:variableName` 键值对列表：
 
@@ -429,7 +470,17 @@ var MyBundle = (function ($) {
 rollup -i src/main.js ... -g jquery:$,underscore:_
 ```
 
+<<<<<<< HEAD
 要告诉 Rollup 用全局变量替换本地文件时，请使用一个绝对路径的 ID。
+=======
+Each pair is split at its last colon, so the module id itself may contain colons, as in `node:fs`, `virtual:math` or Windows paths such as `C:\project\file.js`:
+
+```shell
+rollup -i src/main.js ... -g node:fs:fs,virtual:math:MyMath
+```
+
+To tell Rollup that a local file should be replaced by a global variable, use an absolute id:
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 ```js twoslash
 // rollup.config.js
@@ -573,7 +624,13 @@ export default (async () => ({
 | 类型： | `RollupCache \| boolean` |
 | 默认： | `true`                   |
 
+<<<<<<< HEAD
 该选项用于指定之前 bundle 的 `cache` 属性。使用该设置，Rollup 将只会对改变的模块重新分析，从而加速观察模式中后续的构建。将此选项明确设置为 `false` 将阻止 bundle 生成 `cache` 属性，也将导致插件的缓存失效。
+=======
+Pass the `cache` property of a previous bundle to [`rollup.rollup`](../javascript-api/index.md#rollup-rollup) to reuse unchanged modules. Set `cache` to `false` to disable plugin caching and omit the `cache` property from the returned bundle.
+
+[`rollup.watch`](../javascript-api/index.md#rollup-watch) and the CLI's `--watch` mode manage their own cache across rebuilds. They ignore the `cache` option, including `false`. If a plugin’s `transform` hook reads additional files, call [`this.addWatchFile`](../plugin-development/index.md#this-addwatchfile) for each file so Rollup reruns the transform when the file changes.
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 ```js twoslash
 const rollup = require('rollup');
@@ -584,8 +641,13 @@ let cache;
 
 async function buildWithCache() {
 	const bundle = await rollup.rollup({
+<<<<<<< HEAD
 		cache // 如果值为假，则忽略
 		// ... 其他输入项
+=======
+		cache // undefined on the first build
+		// ... other input options
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 	});
 	cache = bundle.cache; // 保存之前构建的缓存对象
 	return bundle;
@@ -601,7 +663,135 @@ buildWithCache()
 	});
 ```
 
+<<<<<<< HEAD
 ### logLevel {#loglevel}
+=======
+The cache is not JSON serializable as it stores ASTs as binary buffers and therefore contains typed arrays. If you store it outside the build process, use a serializer that supports typed arrays such as `v8.serialize`.
+
+### fs
+
+|          |                                                      |
+| -------: | :--------------------------------------------------- |
+|    Type: | `RollupFsModule`                                     |
+| Default: | `node:fs.promises` in NodeJS, no default in browsers |
+
+If you want to use a custom file system module, you can set this option to an object that implements the same API as the `RollupFsModule` interface. This is useful if you want to use a different file system implementation such as [`memfs`](https://www.npmjs.com/package/memfs), if you want to mock the file system for testing purposes, or if you use the [browser build](../browser/index.md) of Rollup. Rollup and plugins are only expected to call the methods and parameter shapes declared by `RollupFsModule`, so implementations may offer additional methods or accept wider parameter types.
+
+All file system access during a build goes through this API, and the number of operations running in parallel is limited by the [`maxParallelFileOps`](#maxparallelfileops) option. Plugins are therefore encouraged to use [`this.fs`](../plugin-development/index.md#this-fs) for all their file operations. Custom file system implementations must not call back into `this.fs`, as this can stall builds at low `maxParallelFileOps` values.
+
+```typescript
+interface RollupFsModule {
+	appendFile(
+		path: string,
+		data: string | Uint8Array,
+		options?: {
+			encoding?: BufferEncoding | null;
+			mode?: string | number;
+			flag?: string | number;
+		}
+	): Promise<void>;
+
+	chmod(path: string, mode: string | number): Promise<void>;
+
+	copyFile(
+		source: string,
+		destination: string,
+		mode?: number
+	): Promise<void>;
+
+	mkdir(
+		path: string,
+		options?: { recursive?: boolean; mode?: string | number }
+	): Promise<string | void>;
+
+	mkdtemp(prefix: string): Promise<string>;
+
+	readdir(
+		path: string,
+		options?: { withFileTypes?: false }
+	): Promise<string[]>;
+	readdir(
+		path: string,
+		options?: { withFileTypes: true }
+	): Promise<RollupDirectoryEntry[]>;
+
+	readFile(
+		path: string,
+		options?: {
+			encoding?: null;
+			flag?: string | number;
+			signal?: AbortSignal;
+		} | null
+	): Promise<Uint8Array>;
+	readFile(
+		path: string,
+		options:
+			| BufferEncoding
+			| {
+					encoding: BufferEncoding;
+					flag?: string | number;
+					signal?: AbortSignal;
+			  }
+	): Promise<string>;
+
+	realpath(path: string): Promise<string>;
+
+	rename(oldPath: string, newPath: string): Promise<void>;
+
+	rm(
+		path: string,
+		options?: { force?: boolean; recursive?: boolean }
+	): Promise<void>;
+
+	stat(path: string): Promise<RollupFileStats>;
+
+	lstat(path: string): Promise<RollupFileStats>;
+
+	unlink(path: string): Promise<void>;
+
+	writeFile(
+		path: string,
+		data: string | Uint8Array,
+		options?: {
+			encoding?: BufferEncoding | null;
+			mode?: string | number;
+			flag?: string | number;
+		}
+	): Promise<void>;
+}
+
+type BufferEncoding =
+	| 'ascii'
+	| 'utf8'
+	| 'utf16le'
+	| 'ucs2'
+	| 'base64'
+	| 'base64url'
+	| 'latin1'
+	| 'binary'
+	| 'hex';
+
+export interface RollupDirectoryEntry {
+	isFile(): boolean;
+	isDirectory(): boolean;
+	isSymbolicLink(): boolean;
+	name: string;
+}
+
+interface RollupFileStats {
+	isFile(): boolean;
+	isDirectory(): boolean;
+	isSymbolicLink(): boolean;
+	size: number;
+	mtime: Date;
+	ctime: Date;
+	atime: Date;
+	birthtime: Date;
+}
+```
+
+### logLevel
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 |        |                        |
 | -----: | :--------------------- |
@@ -641,7 +831,11 @@ buildWithCache()
 |  CLI： | `--maxParallelFileOps <number>` |
 | 默认： | 1000                            |
 
+<<<<<<< HEAD
 该选项限制 rollup 在读取模块或写入 chunk 时，同时能打开的文件数量。如果没有限制或者数值足够高，构建可能会失败，显示“EMFILE: Too many open files”（EMFILE：打开的文件数过多）。这取决于操作系统限制的句柄数（open file handles）大小。如果将限制设置得过低，并且使用了依赖 [`this.load`](../plugin-development/index.md#this-load) 上下文函数的插件（例如 `commonjs` 插件），那么可能会出现构建停滞且没有错误消息的情况，因为它限制了并行 `load` 调用的数量。
+=======
+Limits the number of file operations that run in parallel when Rollup resolves, reads or writes files via the [`fs`](#fs) option, or when plugins use [`this.fs`](../plugin-development/index.md#this-fs). Without a limit or with a high enough value, builds can fail with an "EMFILE: too many open files". This depends on how many open file handles the operating system allows.
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 ### onLog {#onlog}
 
@@ -675,12 +869,13 @@ interface RollupLog {
 	message: string; // 实际信息，始终会被 CLI 打印出来
 	meta?: any; // add custom plugin properties to logs
 	names?: string[];
+	originalMessage?: string; // message before Rollup adds plugin or location prefixes
 	plugin?: string; // added by Rollup for plugin logs, only printed for warnings
 	pluginCode?: string; // added by Rollup for plugin logs that contain a code
 	pos?: number;
 	reexporter?: string;
-	stack?: string; // url for additional information, always printed by the CLI
-	url?: string;
+	stack?: string;
+	url?: string; // url for additional information, always printed by the CLI
 }
 ```
 
@@ -688,7 +883,13 @@ interface RollupLog {
 
 该函数接收三个参数：日志级别、日志对象和默认处理程序。日志对象至少有一个 `code` 和一个 `message` 属性，允许你控制如何处理不同类型的日志。其他属性根据日志类型添加。参见 [`utils/logs.ts`](https://github.com/rollup/rollup/blob/master/src/utils/logs.ts)，查看内置错误和日志的完整列表，以及它们的代码和属性。
 
+<<<<<<< HEAD
 如果不调用默认处理程序，日志将不会打印到控制台。此外，您可以通过调用不同级别的默认处理程序来改变日志级别。使用附加级别 `"error"` 将把日志转换为一个抛出的错误，该错误具有附加的所有日志属性。
+=======
+When Rollup adds plugin or location information to `message`, it preserves the text before these prefixes in `originalMessage`. Custom formatters can use `log.originalMessage ?? log.message` to read that text, including for logs that do not need prefixes. Forwarding a log or turning it into an error preserves `originalMessage`; the formatted `message` and default output stay unchanged.
+
+If the default handler is not invoked, the log will not be printed to the console. Moreover, you can change the log level by invoking the default handler with a different level. Using the additional level `"error"` will turn the log into a thrown error that has all properties of the log attached.
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 ```js twoslash
 // rollup.config.js
@@ -759,16 +960,55 @@ interface PreRenderedAsset {
 }
 ```
 
+<<<<<<< HEAD
 该选项的值是一个匹配模式，用于自定义构建结果中的静态资源名称，或者值为一个函数，对每个资源调用以返回匹配模式。这种模式支持以下的占位符：
 
 - `[extname]`：包含点的静态资源文件扩展名，例如 `.css`。
 - `[ext]`：不包含点的文件扩展名，例如 `css`。
 - `[hash]`：基于静态资源内容的哈希。也可以通过例如 `[hash:10]` 设置一个特定的哈希值长度。默认情况下，它会生成一个 base-64 的哈希值。如果你需要减少字符集的大小，可以查看 [`output.hashCharacters`](#output-hashcharacters)。
 - `[name]`：静态资源的名称，不包含扩展名。
+=======
+The pattern to use for naming custom emitted assets to include in the build output, or a function that is called once per asset to return such a pattern. Assets with identical source are deduplicated, so the function is called only once per distinct source and output and receives the names emitted so far via `names`. Patterns support the following placeholders:
+
+- `[extname]`: The file extension of the asset including a leading dot, e.g. `.css`.
+- `[ext]`: The file extension without a leading dot, e.g. `css`.
+- `[hash]`: A hash based on the content of the asset. You can also set a specific hash length via e.g. `[hash:10]`. By default, it will create a base-64 hash. If you need a reduced character sets, see [`output.hashCharacters`](#output-hashcharacters)
+- `[name]`: The file name of the asset excluding any extension. If several names were emitted for the same source, `[name]`, `[ext]` and `[extname]` are based on the shortest name emitted so far, ties broken alphabetically.
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 正斜杠 `/` 可以用来划分文件到子目录。当值为函数时，`PreRenderedAsset` 是 [`generateBundle`](../plugin-development/index.md#generatebundle) 中 `OutputAsset` 类型的简化版本，它没有 `fileName`。另见 [`output.chunkFileNames`](#output-chunkfilenames)，[`output.entryFileNames`](#output-entryfilenames)。
 
+<<<<<<< HEAD
 ### output.banner/output.footer {#output-banner-output-footer}
+=======
+To keep shared assets in one directory across ES and CommonJS builds, use the same [`output.dir`](#output-dir) for both outputs, and put their JavaScript modules in separate subdirectories.
+
+```js twoslash
+// rollup.config.js
+const sharedOutput = {
+	dir: 'dist',
+	preserveModules: true,
+	assetFileNames: 'assets/[name]-[hash][extname]'
+};
+
+// ---cut-start---
+/** @type {import('rollup').RollupOptions} */
+// ---cut-end---
+export default {
+	input: 'src/index.js',
+	output: [
+		{ ...sharedOutput, format: 'es', entryFileNames: 'es/[name].mjs' },
+		{ ...sharedOutput, format: 'cjs', entryFileNames: 'cjs/[name].cjs' }
+	]
+};
+```
+
+With [`output.preserveModules`](#output-preservemodules), `entryFileNames` names every emitted JavaScript module. If you turn it off and generate additional chunks, set `chunkFileNames` to use the same format-specific directories and extensions.
+
+If both outputs emit an asset with the same name and contents, its filename is the same in `dist/assets`. The content hash keeps asset variants with different contents apart. This only applies when an emitted asset uses the naming pattern rather than an explicit `fileName`.
+
+### output.banner/output.footer
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 |  |  |
 | --: | :-- |
@@ -815,6 +1055,8 @@ export default {
 interface PreRenderedChunk {
 	exports: string[];
 	facadeModuleId: string | null;
+	facadeModuleRawId: string | null;
+	facadeModuleAttributes: Record<string, string>;
 	isDynamicEntry: boolean;
 	isEntry: boolean;
 	isImplicitEntry: boolean;
@@ -826,6 +1068,7 @@ interface PreRenderedChunk {
 
 `PreRenderedChunk` 类型包含了 chunk 生成过程中的相关信息：
 
+<<<<<<< HEAD
 - `exports`: chunk 导出的所有成员列表
 - `facadeModuleId`: 当 chunk 作为入口模块的外观模块（facade）时，返回该入口模块的 id；否则为 `null`
 - `isDynamicEntry`: 标识该 chunk 是否为动态导入 `import()` 的目标产物
@@ -834,6 +1077,18 @@ interface PreRenderedChunk {
 - `moduleIds`: chunk 内包含的所有模块 id 列表
 - `name`: chunk 的名称，可在输出文件名的 `[name]` 占位符中使用
 - `type`: 类型标识，固定为 `'chunk'`
+=======
+- `exports`: The list of exported bindings from the chunk.
+- `facadeModuleId`: The module id of the entry point this chunk is a facade for, or `null` if this is not a facade.
+- `facadeModuleRawId`: The facade module id without import attributes, or `null` if this is not a facade.
+- `facadeModuleAttributes`: The import attributes of the facade module, or an empty object if this is not a facade.
+- `isDynamicEntry`: `true` if this chunk is the target of dynamic `import()` expressions.
+- `isEntry`: `true` if this chunk is an entry point (either from the `input` option or emitted via `this.emitFile`).
+- `isImplicitEntry`: `true` if this chunk was emitted with [`implicitlyLoadedAfterOneOf`](../plugin-development/index.md#this-emitfile) set, indicating it will only be loaded as an entry point if at least one of the specified modules have already been loaded.
+- `moduleIds`: The list of module ids included in this chunk.
+- `name`: The name of this chunk used for the `[name]` placeholder.
+- `type`: Always `'chunk'`.
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 该选项用于对代码分割中产生的 chunk 自定义命名，其值也可以是一个函数，对每个 chunk 调用以返回匹配模式。这种模式支持以下的占位符：
 
@@ -941,7 +1196,11 @@ Promise.resolve()
 |  CLI： | `--externalImportAttributes`/`--no-externalImportAttributes` |
 | 默认： | `true`                                                       |
 
+<<<<<<< HEAD
 是否在输出格式为 `es` 或 `cjs` 时，在输出中为外部引入添加导入属性。默认情况下，属性是从输入文件中获取的，但插件可以在后面添加或删除属性。例如，`import "foo" assert {type: "json"}` 将导致相同的导入出现在输出中，除非该选项设置为 `false`。请注意，一个模块的所有导入需要具有一致的属性，否则会发出警告。
+=======
+Whether to add import attributes to external imports in the output if the output format is `es` or `cjs`. By default, attributes are taken from the input files, but plugins can add or remove attributes when resolving external modules. E.g. `import "foo" with { type: "json" }` will cause the same import to appear in the output unless the option is set to `false`. For bundled modules, attributes are part of the module identity, so importing the same resolved raw id with different attributes creates separate modules.
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 ### output.generatedCode {#output-generatedcode}
 
@@ -1145,6 +1404,7 @@ exports.foo = foo;
 
 默认情况下，创建多个 chunk 时，入口 chunk 的可传递引入将以空引入的形式被打包。详细信息和背景请查看 ["Why do additional imports turn up in my entry chunks when code-splitting?"](../faqs/index.md#why-do-additional-imports-turn-up-in-my-entry-chunks-when-code-splitting)。该选项的值为 `false` 将禁用此行为。当使用 [`output.preserveModules`](#output-preservemodules) 选项时，该选项会被忽略，使得永远不会取消引入。
 
+<<<<<<< HEAD
 ### output.importAttributesKey
 
 |        |                                |
@@ -1156,6 +1416,9 @@ exports.foo = foo;
 该选项决定 Rollup 用于导入属性的关键词集合。
 
 ### output.inlineDynamicImports {#output-inlinedynamicimports}
+=======
+### output.inlineDynamicImports
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 |        |                                                      |
 | -----: | :--------------------------------------------------- |
@@ -1451,21 +1714,43 @@ export default {
 
 |  |  |
 | --: | :-- |
+<<<<<<< HEAD
 | 类型： | `{ [chunkAlias: string]: string[] } \| ((id: string, {getModuleInfo, getModuleIds}) => string \| void)` |
+=======
+| Type: | `{ [chunkAlias: string]: (string \| { rawId: string, attributes?: Record<string, string> })[] } \| ((id: string, {getModuleInfo, getModuleIds}) => string \| void)` |
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 该选项允许你创建自定义的公共块。当值为对象形式时，可用于更简单、更安全的手动分块，为函数形式时，可以实现更强大且可控的行为。
 
+<<<<<<< HEAD
 对象形式时，每个属性代表一个包含所列出的模块及其所有依赖项的块（若这些依赖项属于模块图且未被其他手动块包含）。块的名称由属性键决定。需要注意的是，列出的模块本身不一定是模块图的一部分，该特性对于使用 `@rollup/plugin-node-resolve` 包并使用深度引用（deep imports）时非常有用的。例如：
+=======
+When using the object form, each property represents a chunk that contains the listed modules as well as all modules that are always loaded together with them, while modules that are also used by other entry points or manual chunks are extracted into separate chunks; see [output.onlyExplicitManualChunks](#output-onlyexplicitmanualchunks) to change this behavior. The name of the chunk will be determined by the property key. Listed ids are resolved like entry points, so bare package ids work with `@rollup/plugin-node-resolve`, but only listed modules that end up included in the bundle become part of the chunk. For instance
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 ```javascript
 manualChunks: {
-	lodash: ['lodash'],
+	lodash: ['lodash/get'],
 }
 ```
 
+<<<<<<< HEAD
 上述例子中，即使你只是使用 `import get from 'lodash/get'` 形式引入，Rollup 也会将 lodash 的所有模块合并到一个自定义 chunk 中。
 
 当该选项值为函数形式时，每个被解析的模块都会经过该函数处理。如果函数返回字符串，那么该模块及其所有依赖将被添加到以返回字符串命名的自定义 chunk 中。例如，以下例子会创建一个命名为 `vendor` 的 chunk，它包含所有在 `node_modules` 中的依赖：
+=======
+will merge the `get` module and the lodash modules only used by it into a manual chunk named `lodash`.
+
+As modules imported with import attributes are separate modules (see [Module identity](../plugin-development/index.md#module-identity)), plain ids are resolved without attributes, so they only assign the module without attributes unless a [`resolveId`](../plugin-development/index.md#resolveid) hook returns attributes for them. To assign a module with import attributes, list it as an object `{ rawId, attributes }`, where `rawId` is resolved like the plain ids, or as the exact composite id that encodes the attributes, e.g. taken from `moduleInfo.id`:
+
+```javascript
+manualChunks: {
+	data: [{ rawId: './data.json', attributes: { type: 'json' } }],
+}
+```
+
+When using the function form, each resolved module id will be passed to the function. If a string is returned, the module is added to the manual chunk with the given name, while its dependencies are chunked normally into separate chunks. For instance this will create a `vendor` chunk containing all dependencies inside `node_modules`:
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 ```javascript twoslash
 // ---cut-start---
@@ -1480,11 +1765,23 @@ function manualChunks(id) {
 }
 ```
 
+<<<<<<< HEAD
 默认情况下，函数形式也会将返回ID的依赖项合并到 `manualChunk` 中。如果需要更严格的行为，可以使用 [`output.onlyExplicitManualChunks`](#output-onlyexplicitmanualchunks)，该选项将在 Rollup 5 中成为默认设置。
+=======
+By default, the function form does not add any additional modules to the manual chunk besides the returned modules. If you want manual chunks to behave like entry points and also contain modules that are always loaded together with the returned modules, set [output.onlyExplicitManualChunks](#output-onlyexplicitmanualchunks) to `false`.
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 请注意，如果自定义 chunk 在使用相应模块之前触发了副作用，那么它可能改变整个应用的行为。
 
+<<<<<<< HEAD
 当 `manualChunks` 值为函数形式时，它的第二个参数是一个对象，包含 `getModuleInfo` 函数和 `getModuleIds` 函数，其工作方式与插件上下文中的 [`this.getModuleInfo`](../plugin-development/index.md#this-getmoduleinfo) 和 [`this.getModuleIds`](../plugin-development/index.md#this-getmoduleids) 相同。
+=======
+If a manual chunk is only loaded via dynamic imports, then for chunking purposes it behaves like a dynamic entry: modules that are always already loaded by the importing chunk are not extracted into the manual chunk but remain in the importing chunk.
+
+If none of the modules of a manual chunk are included in the bundle—for instance because they were fully removed by tree-shaking, or because you only assigned a pure re-export barrel file that your imports bypass—then the (empty) manual chunk will not be generated, but you will receive an `EMPTY_MANUAL_CHUNK` warning.
+
+When using the function form, `manualChunks` will be passed an object as second parameter containing the functions `getModuleInfo` and `getModuleIds` that work the same way as [`this.getModuleInfo`](../plugin-development/index.md#this-getmoduleinfo) and [`this.getModuleIds`](../plugin-development/index.md#this-getmoduleids) on the plugin context.
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 该选项可以用于根据模块在模块图中的位置动态确定它应该被放在哪个自定义 chunk 中。例如，考虑有这样一个场景，有一组组件，每个组件动态引入一组已转译的依赖，即：
 
@@ -1617,13 +1914,72 @@ console.log(importantValue);
 
 该选项值为 `true` 时，尽管表面上会导致代码输出变大，但实际上，如果你使用了压缩工具，代码输出会更小。在这种情况下，`export { importantValue as i }` 理论上会被压缩成，比如 `export{a as i}`，甚至是 `export{i}`，但实际上输出的是 `export{ a as importantValue }`，因为压缩工具通常不会改变导出签名。
 
+<<<<<<< HEAD
 ### output.paths {#output-paths}
 
 |        |                                                        |
 | -----: | :----------------------------------------------------- |
 | 类型： | `{ [id: string]: string } \| ((id: string) => string)` |
+=======
+### output.onlyExplicitManualChunks
+
+|  |  |
+| --: | :-- |
+| Type: | `boolean` |
+| Default: | `false` for the object form of [output.manualChunks](#output-manualchunks), `true` for the function form |
+
+When `true`, manual chunks only contain the modules that are explicitly assigned to them, and their dependencies are chunked normally into separate chunks. When `false`, manual chunks behave like entry points and also contain all modules that are always loaded together with them, while modules that are also used by other entry points or manual chunks are extracted into separate chunks. The option applies to both the object and the function form of [output.manualChunks](#output-manualchunks).
+
+For instance, with
+
+```js
+// src/main.js (entry point)
+import './manual1';
+import './manual2';
+
+console.log('main');
+
+// src/manual1.js
+import './dep.js';
+
+console.log('manual1');
+
+// src/manual2.js
+import './dep.js';
+
+console.log('manual2');
+
+// src/dep.js
+console.log('dep');
+```
+
+and
+
+<!-- prettier-ignore-start -->
+
+```js twoslash
+// ---cut-start---
+/** @type {import('rollup').GetManualChunk} */
+// ---cut-end---
+function manualChunks(id) {
+	if (id.endsWith('manual1.js') || id.endsWith('manual2.js')) {
+		return 'manual';
+	}
+}
+```
+
+the `manual` chunk contains only the two manual modules while `dep.js` is chunked normally into a separate chunk that is shared between the `main` and the `manual` chunk. This is the default for the function form and gives you full control over what code goes into which manual chunks—if your manual chunking is very granular, this can prevent import graph inaccuracies and help reduce cache invalidation. When the option is set to `false`, the `manual` chunk behaves like an entry point instead and also contains `dep.js`, as it is always loaded together with the two manual modules.
+
+### output.paths
+
+|  |  |
+| --: | :-- |
+| Type: | `{ [id: string]: string } \| ((id: string, options: { attributes: Record<string, string> }) => string)` |
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 该选项用于将外部依赖 ID 映射为路径。其中，外部依赖 ID 是指该选项 [无法解析](../troubleshooting/index.md#warning-treating-module-as-external-dependency) 的模块或者通过 [`external`](#external) 选项明确指定的模块。`output.paths` 提供的路径会取代模块 ID，在生成的 bundle 中使用，比如你可以从 CDN 中加载依赖：
+
+When using the function form, the second parameter contains the import attributes of the external module.
 
 ```js twoslash
 // app.js
@@ -1870,7 +2226,27 @@ export default {
 };
 ```
 
+<<<<<<< HEAD
 ### output.validate {#output-validate}
+=======
+### output.sourcemapScopes
+
+|          |                                            |
+| -------: | :----------------------------------------- |
+|    Type: | `boolean`                                  |
+|     CLI: | `--sourcemapScopes`/`--no-sourcemapScopes` |
+| Default: | `true`                                     |
+
+If `true`, the sourcemaps will contain the `scopes` and `ranges` fields of the [TC39 sourcemap scopes proposal](https://tc39.es/ecma426/branch/proposal-scopes/), which debuggers use to show the original scope tree, variable bindings and stack frame names of bundled code. The fields are only added when `output.sourcemap` is enabled.
+
+Storing the scope information increases the size of sourcemaps by roughly a tenth, or roughly a quarter when [`sourcemapExcludeSources`](#output-sourcemapexcludesources) is enabled. It also adds to the time spent generating the maps, though the scopes of a module without a plugin source map are analysed only once per build, no matter how many outputs are generated. Use `sourcemapScopes: false` if either matters more than debugging.
+
+Scopes are derived from the code Rollup parsed, which is the code after all `transform` hooks. If the bottom-most map of a module comes from a `load` or `transform` hook, its `scopes` field is used instead; source maps further up the chain, index maps and plugin-provided `ranges` are ignored. As this includes maps that describe unchanged code, return `map: null` for unchanged code to keep the scopes Rollup derives itself, while maps from the `codeEditor` of [`this.parse`](../plugin-development/index.md#this-parse) already contain scopes. If that map is missing or has no decodable scopes, the module is emitted without scopes; the ranges of the chunk are still generated as long as another source provides scopes, but they do not cover that module.
+
+The variables of plugin-provided scopes are not bound to expressions, so a debugger can list them without their values. Variables whose names the chunk does not contain, including tree-shaken declarations and imports that are not rendered, keep their name but are marked as unavailable, and any [`renderChunk`](../plugin-development/index.md#renderchunk) map disables bindings, as it may rename or move code. Generated code without an original position is covered only when the surrounding mappings belong to the same scopes, and the code of virtual modules is not covered. If the scopes of a chunk cannot be generated, Rollup emits a warning and omits them for that chunk.
+
+### output.validate
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 |        |                              |
 | -----: | :--------------------------- |
@@ -2367,7 +2743,13 @@ Object.keys(rollup).forEach(function (k) {
 
 值也可以是一个函数，以允许自定义的 chunk 名称的清理。
 
+<<<<<<< HEAD
 ### output.strict {#output-strict}
+=======
+Plugins that receive the normalized output options in hooks such as `renderStart` can check whether the default implementation is active via `outputOptions.sanitizeFileName.isDefaultImplementation === true`. For custom functions and when this option is set to `false`, the property is `undefined`.
+
+### output.strict
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 |        |                          |
 | -----: | :----------------------- |
@@ -2455,6 +2837,7 @@ type HasModuleSideEffects = (id: string, external: boolean) => boolean;
 
 该选项用于决定是否应用除屑优化（tree-shaking），并微调除屑优化的过程。该选项的值设置为 `false` 时，Rollup 将生成更大的 bundle，但是可能会提高构建性能。你也可以从三个预设中选择一个，如果有新的选项加入，就会自动更新：
 
+<<<<<<< HEAD
 - 值为 `"smallest"`，将选择选项值以尽可能减小输出大小。这对大多数代码库都应该有效，只要你不依赖于某些模式，目前是：
   - 有副作用的 getters 只有在返回值被使用时才会被保留（[`treeshake.propertyReadSideEffects: false`](#treeshake-propertyreadsideeffects)）
   - 只有在至少使用了一个导出值的情况下，引入模块的代码才会被保留（[`treeshake.moduleSideEffects: false`](#treeshake-modulesideeffects)）
@@ -2463,6 +2846,16 @@ type HasModuleSideEffects = (id: string, external: boolean) => boolean;
 - 值为 `"recommended"`，对于大多数的使用模式来说，应该可以很好地工作。虽然一些语义问题可能会被吞没（`treeshake.unknownGlobalSideEffects: false`，`treeshake.correctVarValueBeforeDeclaration: false`）
 - 值为 `"safest"`，试图在提供一些基本的除屑优化功能的同时，尽可能地符合规范。
 - 值为 `true`，相当于不指定该选项，并将始终选择默认值（见下文）
+=======
+- `"smallest"` will choose option values for you to minimize output size as much as possible. This should work for most code bases as long as you do not rely on certain patterns, which are currently:
+  - getters with side effects will only be retained if the return value is used ([`treeshake.propertyReadSideEffects: false`](#treeshake-propertyreadsideeffects))
+  - for static imports, code from imported modules will only be retained if at least one exported value is used ([`treeshake.moduleSideEffects: false`](#treeshake-modulesideeffects))
+  - you should not bundle polyfills that rely on detecting broken builtins ([`treeshake.tryCatchDeoptimization: false`](#treeshake-trycatchdeoptimization))
+  - some semantic issues may be swallowed ([`treeshake.unknownGlobalSideEffects: false`](#treeshake-unknownglobalsideeffects), [`treeshake.correctVarValueBeforeDeclaration: false`](#treeshake-correctvarvaluebeforedeclaration))
+- `"recommended"` should work well for most usage patterns. Some semantic issues may be swallowed, though (`treeshake.unknownGlobalSideEffects: false`, `treeshake.correctVarValueBeforeDeclaration: false`)
+- `"safest"` tries to be as spec compliant as possible while still providing some basic tree-shaking capabilities.
+- `true` is equivalent to not specifying the option and will always choose the default value (see below).
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 如果你发现由除屑优化算法造成的 bug，请给我们提 issue！将此选项的值设置为对象意味着启用除屑优化，并启用以下选项：
 
@@ -2621,7 +3014,11 @@ lib.nested.forEach(() => console.log('effect')); // 也将被移除
 | CLI： | `--treeshake.moduleSideEffects`/`--no-treeshake.moduleSideEffects`/`--treeshake.moduleSideEffects no-external` |
 | 默认： | `true` |
 
+<<<<<<< HEAD
 如果该选项的值为 `false`，则假定像改变全局变量或不执行检查就记录等行为一样，没有引入任何内容的模块和外部依赖没有其他副作用。对于外部依赖，该选项将影响未使用的引入：
+=======
+When processing static imports with `false`, Rollup assumes it can skip evaluating an imported module if none of its imported bindings are used. For external dependencies, this suppresses empty static imports:
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 Rollup 本身不会读取包的 `sideEffects` 字段。使用 [@rollup/plugin-node-resolve](https://github.com/rollup/plugins/tree/master/packages/node-resolve) 解析包时，该插件可以从 `package.json` 读取 `sideEffects`，并为包中的模块设置逐模块的 [`moduleSideEffects`](../plugin-development/index.md#resolveid) 标志。通过将 `treeshake.moduleSideEffects` 设置为函数，你也可以在 Rollup 核心中实现同类的包感知行为。全局将此选项设置为 `false` 时需谨慎，因为这可能移除依赖导入副作用的初始化模块、polyfill 或样式。
 
@@ -2644,7 +3041,11 @@ console.log(42);
 console.log(42);
 ```
 
+<<<<<<< HEAD
 对于非外部依赖模块，该选项值为 `false` 时，除非来自改模块的引入被使用，否则输出中将不会包含来自该模块的任何语句：
+=======
+For static imports of non-external modules, `false` will not include any statements from a module unless at least one import from this module is included:
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 ```javascript
 // 输入文件 a.js
@@ -2668,7 +3069,13 @@ console.log(42);
 console.log(42);
 ```
 
+<<<<<<< HEAD
 该选项的值也可以是具有副作用的模块列表，或者是一个返回指定模块的函数。该选项的值为 `"no-external"` 将意味着如果可能，则仅删除外部依赖，它等同于函数 `(id, external) => !external`。
+=======
+Rollup still keeps a standalone `await import('./b.js')` when `b.js` is marked as side-effect-free.
+
+You can also supply a list of modules with side effects or a function to determine it for each module individually. The value `"no-external"` will only remove external imports if possible and is equivalent to the function `(id, external) => !external`;
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 如果一个模块将此选项设置为 `false` 并从另一个模块重新导出变量，而且该变量被使用了，则扫描重新导出模块是否存在副作用的问题取决于变量的重新导出方式：
 
@@ -2871,7 +3278,13 @@ const element = angular.element;
 
 该选项用于决定是否收集打包执行耗时。当使用命令行或者配置文件时，将会展示与当前构建过程有关的详细指标。当在 [JavaScript API](../javascript-api/index.md) 中使用时，返回的 bundle 对象将包含额外的 `getTimings()` 函数，可以随时调用该函数来获取所有累计的指标。
 
+<<<<<<< HEAD
 `getTimings()` 函数返回以下对象形式：
+=======
+Note that plugin hook timings only include the synchronous time spent in a hook until it first yields to the event loop. Time spent in asynchronous hooks running in parallel is not attributed, as those timings would be misleading.
+
+`getTimings()` returns an object of the following form:
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 ```
 {
@@ -2884,106 +3297,28 @@ const element = angular.element;
 
 对于每个键的值，是一个数组，其中，第一个数值表示经过的时间，第二个数值表示内存消耗的变化，第三个数值表示此步骤完成后的总内存消耗。这些步骤的顺序是通过 `Object.keys` 确定的。顶层的键以 `#` 开头，包含嵌套步骤的耗时，例如，在上面例子中，耗时 698ms 的 `# BUILD` 步骤包含了耗时 539ms 的 `## parse modules` 步骤。
 
-### fs
+### Investigating a slow build
 
+<<<<<<< HEAD
 |        |                                                  |
 | -----: | :----------------------------------------------- |
 | 类型： | `RollupFsModule`                                 |
 | 默认： | NodeJS 中为 `node:fs.promises`，浏览器中无默认值 |
 
 如果想要使用自定义的文件系统模块，可以将此选项设置为一个实现了与 `RollupFsModule` 接口相同 API 的对象。这在想要使用不同的文件系统实现（如 [`memfs`](https://www.npmjs.com/package/memfs)）、想要测试模拟文件系统，或者使用 Rollup 的 [浏览器构建](../browser/index.md) 时非常有用。
+=======
+Run `rollup -c --perf` on both the fast and slow versions of your project. Compare the same build step across runs. If a plugin hook stands out, try disabling that plugin or narrowing the files it processes. A short hook time does not rule out a plugin that waits for I/O.
 
-```typescript
-interface RollupFsModule {
-	appendFile(
-		path: string,
-		data: string | Uint8Array,
-		options?: {
-			encoding?: BufferEncoding | null;
-			mode?: string | number;
-			flag?: string | number;
-		}
-	): Promise<void>;
+To see where Node.js spends CPU time, run the locally installed Rollup CLI with the [Node.js CPU profiler](https://nodejs.org/api/cli.html#--cpu-prof):
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
-	copyFile(
-		source: string,
-		destination: string,
-		mode?: string | number
-	): Promise<void>;
-
-	mkdir(
-		path: string,
-		options?: { recursive?: boolean; mode?: string | number }
-	): Promise<void>;
-
-	mkdtemp(prefix: string): Promise<string>;
-
-	readdir(
-		path: string,
-		options?: { withFileTypes?: boolean }
-	): Promise<(string | RollupDirectoryEntry)[]>;
-
-	readFile(
-		path: string,
-		options?: {
-			encoding?: BufferEncoding | null;
-			flag?: string | number;
-			signal?: AbortSignal;
-		}
-	): Promise<string | Uint8Array>;
-
-	realpath(path: string): Promise<string>;
-
-	rename(oldPath: string, newPath: string): Promise<void>;
-
-	rmdir(path: string, options?: { recursive?: boolean }): Promise<void>;
-
-	stat(path: string): Promise<RollupFileStats>;
-
-	lstat(path: string): Promise<RollupFileStats>;
-
-	unlink(path: string): Promise<void>;
-
-	writeFile(
-		path: string,
-		data: string | ArrayBuffer | ArrayBufferView,
-		options?: {
-			encoding?: BufferEncoding | null;
-			mode?: string | number;
-			flag?: string | number;
-		}
-	): Promise<void>;
-}
-
-type BufferEncoding =
-	| 'ascii'
-	| 'utf8'
-	| 'utf16le'
-	| 'ucs2'
-	| 'base64'
-	| 'base64url'
-	| 'latin1'
-	| 'binary'
-	| 'hex';
-
-export interface RollupDirectoryEntry {
-	isFile(): boolean;
-	isDirectory(): boolean;
-	isSymbolicLink(): boolean;
-	name: string;
-}
-
-interface RollupFileStats {
-	isFile(): boolean;
-	isDirectory(): boolean;
-	isSymbolicLink(): boolean;
-	size: number;
-	mtime: Date;
-	ctime: Date;
-	atime: Date;
-	birthtime: Date;
-}
+```shell
+node --cpu-prof ./node_modules/rollup/dist/bin/rollup -c --perf
 ```
+
+Load the resulting `.cpuprofile` file from the current directory in the Performance panel of Chrome DevTools. Use the **Bottom-up** view to find functions with high self time and expand them to see their callers. If most of the time is idle, try timing asynchronous work in the suspected plugin.
+
+Reduce the build to the smallest example that still shows the slowdown. Report it to the affected plugin or to Rollup with the reproduction, the versions you compared and the corresponding `--perf` output.
 
 ## watch
 
@@ -3131,6 +3466,7 @@ export default {
 
 ☢️ 这些选项已经废弃，可能从未来的 Rollup 版本中移除。
 
+<<<<<<< HEAD
 ### output.externalImportAssertions {#output-externalimportassertions}
 
 _使用 [`output.externalImportAttributes`](#output-externalimportattributes) 选项代替。_
@@ -3192,3 +3528,14 @@ function manualChunks(id) {
 dep.js 中的 `export const dep = 'dep';` 代码将不会被合并到 `manual` 手动分块中。这使你能够完全控制哪些代码进入哪个手动分块。如果您的手动分块非常细粒度，这可以防止导入图的不准确，并帮助减少缓存失效。
 
 请注意，尽管此选项在 Rollup 4 中是新增的，但它已被标记为已弃用（deprecated），因为在 Rollup 5 中，函数形式将直接采用此行为作为默认设置。
+=======
+### output.importAttributesKey
+
+|          |                                |
+| -------: | :----------------------------- |
+|    Type: | `"with" \| "assert"`           |
+|     CLI: | `--importAttributesKey <name>` |
+| Default: | `"with"`                       |
+
+Determines the keyword Rollup uses for import attributes. Only set it to `"assert"` if you need to support environments that do not understand the `with` keyword.
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8

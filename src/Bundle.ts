@@ -8,7 +8,8 @@ import type {
 	LogHandler,
 	NormalizedInputOptions,
 	NormalizedOutputOptions,
-	OutputBundle
+	OutputBundle,
+	UniqueModuleId
 } from './rollup/types';
 import { getChunkAssignments } from './utils/chunkAssignment';
 import commondir from './utils/commondir';
@@ -41,6 +42,7 @@ import {
 } from './utils/urls';
 
 export default class Bundle {
+	readonly inputIndexByFileName = new Map<string, number>();
 	private readonly facadeChunkByModule = new Map<Module, Chunk>();
 	private readonly includedNamespaces = new Set<Module>();
 
@@ -86,6 +88,11 @@ export default class Bundle {
 				this.outputOptions,
 				this.inputOptions.onLog
 			);
+			for (const chunk of chunks) {
+				if (chunk.inputIndex !== undefined) {
+					this.inputIndexByFileName.set(chunk.getFileName(), chunk.inputIndex);
+				}
+			}
 		} catch (error_: any) {
 			try {
 				await this.pluginDriver.hookParallel('renderError', [error_]);
@@ -113,7 +120,7 @@ export default class Bundle {
 	}
 
 	private async addManualChunks(
-		manualChunks: Record<string, readonly string[]>
+		manualChunks: Record<string, readonly UniqueModuleId[]>
 	): Promise<Map<Module, string>> {
 		const manualChunkAliasByEntry = new Map<Module, string>();
 		const chunkEntries = await Promise.all(
@@ -194,7 +201,6 @@ export default class Bundle {
 						manualChunkAliasByEntry,
 						experimentalMinChunkSize,
 						this.inputOptions.onLog,
-						typeof manualChunks === 'function',
 						onlyExplicitManualChunks
 					);
 		const chunks: Chunk[] = new Array(executableModule.length);
@@ -226,7 +232,7 @@ export default class Bundle {
 		}
 
 		if (!inlineDynamicImports && !preserveModules) {
-			this.checkCircularChunks(chunks);
+			this.checkCircularChunks(chunks, onlyExplicitManualChunks);
 		}
 
 		const facades: Chunk[] = [];
@@ -236,7 +242,7 @@ export default class Bundle {
 		return [...chunks, ...facades];
 	}
 
-	private checkCircularChunks(chunks: Chunk[]): void {
+	private checkCircularChunks(chunks: Chunk[], onlyExplicitManualChunks: boolean): void {
 		const visited = new Set<Chunk>();
 		const parents = new Map<Chunk, Chunk>();
 
@@ -244,16 +250,25 @@ export default class Bundle {
 			if (parents.has(chunk)) {
 				if (!visited.has(chunk)) {
 					const path = [chunk.getChunkName()];
-					let isManualChunkConflict = chunk.isManualChunk;
+					const cycleChunks = [chunk];
 					let nextChunk: Chunk | undefined = parent;
 					while (nextChunk !== chunk && nextChunk) {
 						path.push(nextChunk.getChunkName());
-						isManualChunkConflict &&= nextChunk.isManualChunk;
+						cycleChunks.push(nextChunk);
 						nextChunk = parents.get(nextChunk);
 					}
+					const manualChunkNames = cycleChunks
+						.filter(cycleChunk => cycleChunk.isManualChunk)
+						.map(cycleChunk => cycleChunk.getChunkName());
+					const nonManualChunkName = cycleChunks
+						.find(cycleChunk => !cycleChunk.isManualChunk)
+						?.getChunkName();
 					path.push(path[0]);
 					path.reverse();
-					this.inputOptions.onLog(LOGLEVEL_WARN, logCircularChunk(path, isManualChunkConflict));
+					this.inputOptions.onLog(
+						LOGLEVEL_WARN,
+						logCircularChunk(path, manualChunkNames, nonManualChunkName, onlyExplicitManualChunks)
+					);
 				}
 				return;
 			}
@@ -321,10 +336,7 @@ function validateOptionsForMultiChunkOutput(
 function getIncludedModules(modulesById: ReadonlyMap<string, Module | ExternalModule>): Module[] {
 	const includedModules: Module[] = [];
 	for (const module of modulesById.values()) {
-		if (
-			module instanceof Module &&
-			(module.isIncluded() || module.info.isEntry || module.includedDynamicImporters.length > 0)
-		) {
+		if (module instanceof Module && module.isEmitted()) {
 			includedModules.push(module);
 		}
 	}
@@ -370,7 +382,14 @@ function addModuleToManualChunk(
 	manualChunkAliasByEntry.set(module, alias);
 }
 
+const WINDOWS_DRIVE_LETTER_PREFIX_REGEX = /^[a-z]:/i;
+
 function isFileNameOutsideOutputDirectory(fileName: string): boolean {
+	// A leading drive letter makes the path drive-relative on Windows, where it
+	// is resolved against the current directory of that drive.
+	if (WINDOWS_DRIVE_LETTER_PREFIX_REGEX.test(fileName)) {
+		return true;
+	}
 	// Use join() to normalize ".." segments, then replace backslashes so the
 	// string checks below work identically on Windows and POSIX.
 	const normalized = join(fileName).replaceAll('\\', '/');

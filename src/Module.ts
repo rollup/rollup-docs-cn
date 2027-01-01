@@ -1,11 +1,9 @@
 import { extractAssignedNames } from '@rollup/pluginutils';
 import { locate } from 'locate-character';
 import MagicString, { type ExclusionRange } from 'magic-string';
-import { parseAsync } from '../native';
 import { convertProgram } from './ast/bufferParsers';
 import type { InclusionContext } from './ast/ExecutionContext';
 import { createInclusionContext } from './ast/ExecutionContext';
-import { nodeConstructors } from './ast/nodes';
 import ExportAllDeclaration from './ast/nodes/ExportAllDeclaration';
 import ExportDefaultDeclaration from './ast/nodes/ExportDefaultDeclaration';
 import type ExportNamedDeclaration from './ast/nodes/ExportNamedDeclaration';
@@ -19,7 +17,6 @@ import type MetaProperty from './ast/nodes/MetaProperty';
 import * as NodeType from './ast/nodes/NodeType';
 import type Program from './ast/nodes/Program';
 import type { ExpressionEntity } from './ast/nodes/shared/Expression';
-import type { NodeBase } from './ast/nodes/shared/Node';
 import VariableDeclaration from './ast/nodes/VariableDeclaration';
 import ModuleScope from './ast/scopes/ModuleScope';
 import type { ObjectPath } from './ast/utils/PathTracker';
@@ -33,28 +30,37 @@ import type Variable from './ast/variables/Variable';
 import ExternalModule from './ExternalModule';
 import type Graph from './Graph';
 import type {
-	AstNode,
+	ast,
+	CachedModule,
 	CustomPluginOptions,
 	DecodedSourceMapOrMissing,
 	EmittedFile,
 	ExistingDecodedSourceMap,
 	LogLevel,
 	ModuleInfo,
-	ModuleJSON,
 	ModuleOptions,
+	ModuleSource,
 	NormalizedInputOptions,
 	PartialNull,
 	PreserveEntrySignaturesOption,
-	ResolvedId,
 	ResolvedIdMap,
+	ResolvedImport,
 	RollupError,
-	RollupLog,
-	TransformModuleJSON
+	RollupLog
 } from './rollup/types';
 import { EMPTY_OBJECT } from './utils/blank';
-import type { LiteralStringNode, TemplateLiteralNode } from './utils/bufferToAst';
+import { getSourcemapLocations } from './utils/bufferInventory';
 import { BuildPhase } from './utils/buildPhase';
+import { primeSourcemapLocations } from './utils/codeEditor';
 import { decodedSourcemap, resetSourcemapCache } from './utils/decodedSourcemap';
+import {
+	escapeExportName,
+	getExternalNamespaceExportName,
+	getExternalNamespaceId,
+	isNamespaceExportName,
+	unescapeExportName
+} from './utils/exportNames';
+import { getAstBuffer } from './utils/getAstBuffer';
 import { getId } from './utils/getId';
 import { getNewSet, getOrCreate } from './utils/getOrCreate';
 import { getOriginalLocation } from './utils/getOriginalLocation';
@@ -67,7 +73,6 @@ import {
 	logAmbiguousExternalNamespaces,
 	logCircularReexport,
 	logDuplicateExportError,
-	logInconsistentImportAttributes,
 	logInvalidFormatForTopLevelAwait,
 	logInvalidSourcemapForError,
 	logMissingEntryExport,
@@ -79,14 +84,18 @@ import {
 	logShimmedExport,
 	logSyntheticNamedExportsNeedNamespaceExport
 } from './utils/logs';
-import { parseAst } from './utils/parseAst';
+import { generateIdByRawIdAndAttributes } from './utils/moduleId';
+import { getModuleScopes, type PositionedScopeVariable } from './utils/moduleScopes';
+import { deserializeLazyAst } from './utils/parseAst';
 import {
 	doAttributesDiffer,
-	getAttributesFromImportExportDeclaration
+	getAttributesFromImportExportDeclaration,
+	getAttributesFromImportExpression
 } from './utils/parseImportAttributes';
 import { basename, extname } from './utils/path';
 import type { PureFunctions } from './utils/pureFunctions';
 import type { RenderOptions } from './utils/renderHelpers';
+import type { ScopeDescription } from './utils/scopeDescriptions';
 import { timeEnd, timeStart } from './utils/timers';
 import { markModuleAndImpureDependenciesAsExecuted } from './utils/traverseStaticDependencies';
 import { MISSING_EXPORT_SHIM_VARIABLE } from './utils/variableNames';
@@ -96,6 +105,7 @@ export interface ImportDescription {
 	name: string;
 	phase: 'source' | 'instance';
 	source: string;
+	attributes: Record<string, string>;
 	start: number;
 }
 
@@ -109,6 +119,7 @@ interface ReexportDescription {
 	module: Module | ExternalModule;
 	source: string;
 	start: number;
+	attributes: Record<string, string>;
 }
 
 export interface AstContext {
@@ -127,7 +138,6 @@ export interface AstContext {
 	getImportedJsxFactoryVariable: (baseName: string, pos: number, importSource: string) => Variable;
 	getModuleExecIndex: () => number;
 	getModuleName: () => string;
-	getNodeConstructor: (name: string) => typeof NodeBase;
 	importDescriptions: Map<string, ImportDescription>;
 	includeDynamicImport: (node: ImportExpression) => void;
 	includeVariableInModule: (
@@ -143,15 +153,19 @@ export interface AstContext {
 	newlyIncludedVariableInits: Set<ExpressionEntity>;
 	options: NormalizedInputOptions;
 	requestTreeshakingPass: () => void;
-	traceExport: (name: string) => [variable: Variable | null, options?: VariableOptions];
+	traceExport: (
+		name: string,
+		options?: { probe?: boolean; probeRoot?: boolean }
+	) => [variable: Variable | null, options?: VariableOptions];
 	traceVariable: (name: string) => Variable | null;
 	usesTopLevelAwait: boolean;
 }
 
 export interface DynamicImport {
-	argument: string | AstNode;
-	id: string | null;
+	argument: string | ast.Expression;
+	attributes: Record<string, string>;
 	node: ImportExpression;
+	resolution: ResolvedImport | null;
 }
 
 const MISSING_EXPORT_SHIM_DESCRIPTION: ExportDescription = {
@@ -167,7 +181,8 @@ function getVariableForExportNameRecursive(
 	searchedNamesAndModules = new Map<string, Set<Module | ExternalModule>>(),
 	importChain: string[],
 	sideEffectModules?: Set<Module>,
-	exportOrReexportModules?: Set<Module>
+	exportOrReexportModules?: Set<Module>,
+	probe?: boolean
 ): [variable: Variable | null, options?: VariableOptions] {
 	const searchedModules = searchedNamesAndModules.get(name);
 	if (searchedModules) {
@@ -183,6 +198,7 @@ function getVariableForExportNameRecursive(
 		importChain,
 		importerForSideEffects,
 		isExportAllSearch,
+		probe,
 		searchedNamesAndModules,
 		sideEffectModules
 	});
@@ -234,6 +250,9 @@ export default class Module {
 	readonly dynamicImports: DynamicImport[] = [];
 	excludeFromSourcemap: boolean;
 	execIndex = Infinity;
+	// Unlike cycles, which tracks reported cycle paths, this is the earliest execution
+	// index of the module's cycle, or its own execution index outside cycles.
+	firstExecIndexInCycle = Infinity;
 	hasTreeShakingPassStarted = false;
 	readonly implicitlyLoadedAfter = new Set<Module>();
 	readonly implicitlyLoadedBefore = new Set<Module>();
@@ -247,7 +266,7 @@ export default class Module {
 	readonly includedImports = new Set<Variable>();
 	readonly info: ModuleInfo;
 	isExecuted = false;
-	isUserDefinedEntryPoint = false;
+	inputIndexByEntryName?: Map<string | null, number>;
 	declare magicString: MagicString;
 	declare namespace: NamespaceVariable;
 	needsExportShim = false;
@@ -259,21 +278,36 @@ export default class Module {
 	readonly sideEffectDependenciesByVariable = new Map<Variable, Set<Module>>();
 	declare sourcemapChain: DecodedSourceMapOrMissing[];
 	readonly sourcePhaseSources = new Set<string>();
-	readonly sourcesWithAttributes = new Map<string, Record<string, string>>();
+	readonly sourcesWithAttributesList = new Map<string, Record<string, string>[]>();
 	declare transformFiles?: EmittedFile[];
 
 	private allExportsIncluded = false;
 	private ast: Program | null = null;
+	declare private astBuffer: Uint8Array;
 	declare private astContext: AstContext;
 	private readonly context: string;
 	declare private customTransformCache: boolean;
 	private readonly exportAllModules: (Module | ExternalModule)[] = [];
-	private readonly exportAllSources = new Set<string>();
+	private readonly exportAllSourcesWithAttributesList = new Map<string, Record<string, string>[]>();
 	private readonly exportDescriptions = new Map<string, ExportDescription>();
+	private readonly probedNamespaceReexportsByName = new Map<
+		string,
+		| [null]
+		| [
+				variable: Variable,
+				options: PartialRequired<VariableOptions, 'exportOrReexportModules' | 'sideEffectModules'>
+		  ]
+	>();
+	private readonly probedSuppressedAmbiguities = new Map<
+		string,
+		{ ids: string[]; usedModule: string }
+	>();
+	private readonly warnedAmbiguousExternalNamespaces = new Set<string>();
 	private exportedVariablesByName: Map<string, Variable> | null = null;
 	private exportNamesByVariable: Map<Variable, string[]> | null = null;
 	private readonly exportShimVariable = new ExportShimVariable(this);
 	private indentExclusionRanges: ExclusionRange[] = [];
+	declare private loadSourcemap: ModuleSource['loadSourcemap'];
 	private readonly namespaceReexportsByName = new Map<
 		string,
 		| [null]
@@ -284,6 +318,7 @@ export default class Module {
 	>();
 	private readonly reexportDescriptions = new Map<string, ReexportDescription>();
 	private relevantDependencies: Set<Module | ExternalModule> | null = null;
+	private scopeDescription: ScopeDescription | null | undefined;
 	private readonly syntheticExports = new Map<string, SyntheticNamedExportVariable>();
 	private syntheticNamespace: Variable | null | undefined = null;
 	private transformDependencies: string[] = [];
@@ -291,12 +326,13 @@ export default class Module {
 	constructor(
 		private readonly graph: Graph,
 		public readonly id: string,
+		public readonly rawId: string,
 		private readonly options: NormalizedInputOptions,
 		isEntry: boolean,
 		moduleSideEffects: boolean | 'no-treeshake',
 		syntheticNamedExports: boolean | string,
 		meta: CustomPluginOptions,
-		attributes: Record<string, string>
+		public readonly attributes: Record<string, string>
 	) {
 		this.excludeFromSourcemap = /\0/.test(id);
 		this.context = options.moduleContext(id);
@@ -307,13 +343,13 @@ export default class Module {
 		const {
 			dynamicImports,
 			dynamicImporters,
-			exportAllSources,
+			exportAllSourcesWithAttributesList,
 			exportDescriptions,
 			implicitlyLoadedAfter,
 			implicitlyLoadedBefore,
 			importers,
 			reexportDescriptions,
-			sourcesWithAttributes
+			sourcesWithAttributesList
 		} = this;
 
 		this.info = {
@@ -322,13 +358,15 @@ export default class Module {
 			code: null,
 			get dynamicallyImportedIdResolutions() {
 				return dynamicImports
-					.map(({ argument }) => typeof argument === 'string' && module.resolvedIds[argument])
-					.filter(Boolean) as ResolvedId[];
+					.map(({ resolution }) => resolution)
+					.filter((resolution): resolution is ResolvedImport => resolution !== null);
 			},
 			get dynamicallyImportedIds() {
 				// We cannot use this.dynamicDependencies because this is needed before
 				// dynamicDependencies are populated
-				return dynamicImports.map(({ id }) => id).filter((id): id is string => id != null);
+				return dynamicImports
+					.map(({ resolution }) => resolution?.id)
+					.filter((id): id is string => id != null);
 			},
 			get dynamicImporters() {
 				return dynamicImporters.sort();
@@ -336,12 +374,14 @@ export default class Module {
 			get exportedBindings() {
 				const exportBindings: Record<string, string[]> = { '.': [...exportDescriptions.keys()] };
 
-				for (const [name, { source }] of reexportDescriptions) {
-					(exportBindings[source] ??= []).push(name);
+				for (const [name, { source, attributes }] of reexportDescriptions) {
+					(exportBindings[generateIdByRawIdAndAttributes(source, attributes)] ??= []).push(name);
 				}
 
-				for (const source of exportAllSources) {
-					(exportBindings[source] ??= []).push('*');
+				for (const [source, attributesList] of exportAllSourcesWithAttributesList) {
+					for (const attributes of attributesList) {
+						(exportBindings[generateIdByRawIdAndAttributes(source, attributes)] ??= []).push('*');
+					}
 				}
 
 				return exportBindings;
@@ -350,7 +390,7 @@ export default class Module {
 				return [
 					...exportDescriptions.keys(),
 					...reexportDescriptions.keys(),
-					...[...exportAllSources].map(() => '*')
+					...[...exportAllSourcesWithAttributesList].map(() => '*')
 				];
 			},
 			get hasDefaultExport() {
@@ -368,19 +408,25 @@ export default class Module {
 				return Array.from(implicitlyLoadedBefore, getId).sort();
 			},
 			get importedIdResolutions() {
-				return Array.from(
-					sourcesWithAttributes.keys(),
-					source => module.resolvedIds[source]
-				).filter(Boolean);
+				return Array.from(sourcesWithAttributesList.entries(), ([source, attributesList]) =>
+					attributesList.map(
+						attributes => module.resolvedIds[generateIdByRawIdAndAttributes(source, attributes)]
+					)
+				)
+					.flat()
+					.filter(Boolean);
 			},
 			get importedIds() {
 				// We cannot use this.dependencies because this is needed before
 				// dependencies are populated
 
-				return Array.from(
-					sourcesWithAttributes.keys(),
-					source => module.resolvedIds[source]?.id
-				).filter(Boolean);
+				return Array.from(sourcesWithAttributesList.entries(), ([source, attributesList]) =>
+					attributesList.map(
+						attributes => module.resolvedIds[generateIdByRawIdAndAttributes(source, attributes)]?.id
+					)
+				)
+					.flat()
+					.filter(Boolean);
 			},
 			get importers() {
 				return importers.sort();
@@ -395,9 +441,14 @@ export default class Module {
 			},
 			meta: { ...meta },
 			moduleSideEffects,
+			rawId,
 			safeVariableNames: null,
 			syntheticNamedExports
 		};
+	}
+
+	get isUserDefinedEntryPoint(): boolean {
+		return this.inputIndexByEntryName !== undefined;
 	}
 
 	basename(): string {
@@ -496,6 +547,37 @@ export default class Module {
 		return this.relevantDependencies;
 	}
 
+	private warnOnAmbiguousExternalNamespace(name: string): void {
+		if (this.warnedAmbiguousExternalNamespaces.has(name)) return;
+		const externalNamespaces = [...new Set(this.getExternalNamespaceVariablesInExportOrder())];
+		if (externalNamespaces.length < 2) return;
+		this.warnedAmbiguousExternalNamespaces.add(name);
+		this.options.onLog(
+			LOGLEVEL_WARN,
+			logAmbiguousExternalNamespaces(
+				unescapeExportName(name),
+				this.id,
+				externalNamespaces[0].module!.id,
+				externalNamespaces.map(variable => variable.module!.id)
+			)
+		);
+	}
+
+	getExternalNamespaceVariablesInExportOrder(seen = new Set<Module>()): Variable[] {
+		if (seen.has(this)) return [];
+		seen.add(this);
+		const variables: Variable[] = [];
+		for (const module of this.exportAllModules) {
+			if (module instanceof ExternalModule) {
+				const [variable] = module.getVariableForExportName('*', { importChain: [this.id] });
+				if (variable) variables.push(variable);
+			} else {
+				variables.push(...module.getExternalNamespaceVariablesInExportOrder(seen));
+			}
+		}
+		return variables;
+	}
+
 	getExportedVariablesByName(): Map<string, Variable> {
 		if (this.exportedVariablesByName) {
 			return this.exportedVariablesByName;
@@ -509,7 +591,7 @@ export default class Module {
 				if (exportedVariable) {
 					exportedVariablesByName.set(name, exportedVariable);
 				} else {
-					return error(logMissingEntryExport(name, this.id));
+					return error(logMissingEntryExport(unescapeExportName(name), this.id));
 				}
 			}
 		}
@@ -522,7 +604,7 @@ export default class Module {
 		for (const module of this.exportAllModules) {
 			if (module instanceof ExternalModule) {
 				exportedVariablesByName.set(
-					`*${module.id}`,
+					getExternalNamespaceExportName(module.id),
 					module.getVariableForExportName('*', {
 						importChain: [this.id]
 					})[0]
@@ -566,6 +648,10 @@ export default class Module {
 		return (this.exportNamesByVariable = exportNamesByVariable);
 	}
 
+	getFirstStatementStart(): number | undefined {
+		return this.ast!.body[0]?.start;
+	}
+
 	getRenderedExports(): { removedExports: string[]; renderedExports: string[] } {
 		// only direct exports are counted here, not reexports at all
 		const renderedExports: string[] = [];
@@ -604,6 +690,8 @@ export default class Module {
 			importChain = [],
 			isExportAllSearch,
 			onlyExplicit,
+			probe,
+			probeRoot,
 			searchedNamesAndModules,
 			sideEffectModules,
 			exportOrReexportModules
@@ -612,20 +700,23 @@ export default class Module {
 			importChain?: string[];
 			isExportAllSearch?: boolean;
 			onlyExplicit?: boolean;
+			probe?: boolean;
+			probeRoot?: boolean;
 			searchedNamesAndModules?: Map<string, Set<Module | ExternalModule>>;
 			sideEffectModules?: Set<Module>;
 			exportOrReexportModules?: Set<Module>;
 		} = EMPTY_OBJECT
 	): [variable: Variable | null, options?: VariableOptions] {
-		if (name[0] === '*') {
+		if (isNamespaceExportName(name)) {
 			if (name.length === 1) {
 				// export * from './other'
 				return [this.namespace];
 			}
 			// export * from 'external'
-			const module = this.graph.modulesById.get(name.slice(1)) as ExternalModule;
+			const module = this.graph.modulesById.get(getExternalNamespaceId(name)) as ExternalModule;
 			return module.getVariableForExportName('*', {
-				importChain: [...importChain, this.id]
+				importChain: [...importChain, this.id],
+				probe
 			});
 		}
 
@@ -640,12 +731,13 @@ export default class Module {
 				searchedNamesAndModules,
 				[...importChain, this.id],
 				sideEffectModules,
-				exportOrReexportModules
+				exportOrReexportModules,
+				probe
 			);
 			if (!variable) {
 				return this.error(
 					logMissingExport(
-						reexportDeclaration.localName,
+						unescapeExportName(reexportDeclaration.localName),
 						this.id,
 						reexportDeclaration.module.id,
 						!!options?.missingButExportExists
@@ -705,18 +797,38 @@ export default class Module {
 		}
 
 		if (name !== 'default') {
+			const namespaceReexports = probe
+				? this.probedNamespaceReexportsByName
+				: this.namespaceReexportsByName;
 			const foundNamespaceReexport =
-				this.namespaceReexportsByName.get(name) ??
+				namespaceReexports.get(name) ??
 				this.getVariableFromNamespaceReexports(
 					name,
 					importerForSideEffects,
 					searchedNamesAndModules,
-					[...importChain, this.id]
+					[...importChain, this.id],
+					!!probe,
+					isExportAllSearch,
+					probeRoot
 				);
-			this.namespaceReexportsByName.set(name, foundNamespaceReexport);
+			namespaceReexports.set(name, foundNamespaceReexport);
+			if (probe && !(foundNamespaceReexport[0] instanceof ExternalVariable)) {
+				this.namespaceReexportsByName.set(name, foundNamespaceReexport);
+			}
+			if (probe && !probeRoot && !isExportAllSearch) {
+				const suppressed = this.probedSuppressedAmbiguities.get(name);
+				if (suppressed && !this.warnedAmbiguousExternalNamespaces.has(name)) {
+					this.warnedAmbiguousExternalNamespaces.add(name);
+					this.options.onLog(
+						LOGLEVEL_WARN,
+						logAmbiguousExternalNamespaces(name, this.id, suppressed.usedModule, suppressed.ids)
+					);
+				}
+				this.probedSuppressedAmbiguities.delete(name);
+			}
 			if (foundNamespaceReexport[0]) {
 				const [namespaceReexportVariable, namespaceReexportOptions] = foundNamespaceReexport;
-				if (importerForSideEffects) {
+				if (!probe && importerForSideEffects) {
 					const { exportOrReexportModules, sideEffectModules } = namespaceReexportOptions;
 					for (const module of exportOrReexportModules) {
 						if (importerForSideEffects.alternativeReexportModules.has(namespaceReexportVariable)) {
@@ -736,6 +848,9 @@ export default class Module {
 						).add(module);
 					}
 				}
+				if (probe && probeRoot && namespaceReexportOptions.indirectExternal) {
+					this.warnOnAmbiguousExternalNamespace(name);
+				}
 				return foundNamespaceReexport;
 			}
 		}
@@ -746,7 +861,11 @@ export default class Module {
 					this.syntheticExports,
 					name,
 					() =>
-						new SyntheticNamedExportVariable(this.astContext, name, this.getSyntheticNamespace())
+						new SyntheticNamedExportVariable(
+							this.astContext,
+							unescapeExportName(name),
+							this.getSyntheticNamespace()
+						)
 				)
 			];
 		}
@@ -811,17 +930,30 @@ export default class Module {
 		);
 	}
 
+	isEmitted(): boolean {
+		return (
+			this.isIncluded() ||
+			this.info.isEntry ||
+			this.includedDynamicImporters.length > 0 ||
+			this.implicitlyLoadedAfter.size > 0
+		);
+	}
+
 	linkImports(): void {
 		this.addModulesToImportDescriptions(this.importDescriptions);
 		this.addModulesToImportDescriptions(this.reexportDescriptions);
 		const externalExportAllModules: ExternalModule[] = [];
-		for (const source of this.exportAllSources) {
-			const module = this.graph.modulesById.get(this.resolvedIds[source].id)!;
-			if (module instanceof ExternalModule) {
-				externalExportAllModules.push(module);
-				continue;
+		for (const [source, attributesList] of this.exportAllSourcesWithAttributesList) {
+			for (const attributes of attributesList) {
+				const module = this.graph.modulesById.get(
+					this.resolvedIds[generateIdByRawIdAndAttributes(source, attributes)].id
+				)!;
+				if (module instanceof ExternalModule) {
+					externalExportAllModules.push(module);
+					continue;
+				}
+				this.exportAllModules.push(module);
 			}
-			this.exportAllModules.push(module);
 		}
 		this.exportAllModules.push(...externalExportAllModules);
 	}
@@ -829,6 +961,26 @@ export default class Module {
 	log(level: LogLevel, properties: RollupLog, pos: number): void {
 		this.addLocationToLogProps(properties, pos);
 		this.options.onLog(level, properties);
+	}
+
+	getScopeDescription(): ScopeDescription | null {
+		if (this.scopeDescription === undefined) {
+			this.scopeDescription = this.ast
+				? getModuleScopes(this.ast, this.magicString.original, this.getImportedScopeVariables())
+				: null;
+		}
+		return this.scopeDescription;
+	}
+
+	private getImportedScopeVariables(): PositionedScopeVariable[] {
+		return Array.from(
+			this.importDescriptions,
+			([name, { module, name: importedName, start: position }]) => ({
+				name,
+				position,
+				variable: module.getVariableForExportName(importedName, { importChain: [this.id] })[0]
+			})
+		);
 	}
 
 	render(options: RenderOptions): {
@@ -847,10 +999,11 @@ export default class Module {
 		return { indentExclusionRanges: this.indentExclusionRanges, source, usesTopLevelAwait };
 	}
 
-	async setSource({
-		ast,
+	setSource({
+		astBuffer,
 		code,
 		customTransformCache,
+		loadSourcemap,
 		originalCode,
 		originalSourcemap,
 		resolvedIds,
@@ -859,10 +1012,7 @@ export default class Module {
 		transformFiles,
 		safeVariableNames,
 		...moduleOptions
-	}: TransformModuleJSON & {
-		resolvedIds?: ResolvedIdMap;
-		transformFiles?: EmittedFile[] | undefined;
-	}): Promise<void> {
+	}: ModuleSource): void {
 		timeStart('generate ast', 3);
 		if (code.startsWith('#!')) {
 			const shebangEndPosition = code.indexOf('\n');
@@ -871,6 +1021,7 @@ export default class Module {
 
 		this.info.code = code;
 		this.info.safeVariableNames = safeVariableNames;
+		this.loadSourcemap = loadSourcemap;
 		this.originalCode = originalCode;
 
 		// We need to call decodedSourcemap on the input in case they were hydrated from json in the cache and don't
@@ -900,6 +1051,7 @@ export default class Module {
 		this.magicString = new MagicString(code, {
 			filename: (this.excludeFromSourcemap ? null : fileName)! // don't include plugin helpers in sourcemap
 		});
+		const astBufferView = getAstBuffer(astBuffer);
 
 		this.astContext = {
 			addDynamicImport: this.addDynamicImport.bind(this),
@@ -915,7 +1067,6 @@ export default class Module {
 			getImportedJsxFactoryVariable: this.getImportedJsxFactoryVariable.bind(this),
 			getModuleExecIndex: () => this.execIndex,
 			getModuleName: this.basename.bind(this),
-			getNodeConstructor: (name: string) => nodeConstructors[name] || nodeConstructors.UnknownNode,
 			importDescriptions: this.importDescriptions,
 			includeDynamicImport: this.includeDynamicImport.bind(this),
 			includeVariableInModule: this.includeVariableInModule.bind(this),
@@ -927,65 +1078,48 @@ export default class Module {
 			newlyIncludedVariableInits: this.graph.newlyIncludedVariableInits,
 			options: this.options,
 			requestTreeshakingPass: () => (this.graph.needsTreeshakingPass = true),
-			traceExport: (name: string) => this.getVariableForExportName(name),
+			traceExport: (name: string, options?: { probe?: boolean; probeRoot?: boolean }) =>
+				this.getVariableForExportName(escapeExportName(name), options),
 			traceVariable: this.traceVariable.bind(this),
 			usesTopLevelAwait: false
 		};
 
 		this.scope = new ModuleScope(this.graph.scope, this.astContext, this.importDescriptions);
 		this.namespace = new NamespaceVariable(this.astContext);
-		const programParent = { context: this.astContext, type: 'Module' };
-
-		if (ast) {
-			this.ast = new nodeConstructors[ast.type](programParent, this.scope).parseNode(
-				ast
-			) as Program;
-			this.info.ast = ast;
-		} else {
-			// Measuring asynchronous code does not provide reasonable results
-			timeEnd('generate ast', 3);
-			const astBuffer = await parseAsync(code, false, this.options.jsx !== false);
-			timeStart('generate ast', 3);
-			this.ast = convertProgram(astBuffer, programParent, this.scope);
-			// Make lazy and apply LRU cache to not hog the memory
-			Object.defineProperty(this.info, 'ast', {
-				get: () => {
-					if (this.graph.astLru.has(fileName)) {
-						return this.graph.astLru.get(fileName)!;
-					} else {
-						const parsedAst = this.tryParse();
-						// If the cache is not disabled, we need to keep the AST in memory
-						// until the end when the cache is generated
-						if (this.options.cache !== false) {
-							Object.defineProperty(this.info, 'ast', {
-								value: parsedAst
-							});
-							return parsedAst;
-						}
-						// Otherwise, we keep it in a small LRU cache to not hog too much
-						// memory but allow the same AST to be requested several times.
-						this.graph.astLru.set(fileName, parsedAst);
-						return parsedAst;
-					}
-				}
-			});
-		}
-
+		// Keep the aligned bytes so reading the buffer again does not copy it.
+		this.astBuffer = new Uint8Array(
+			astBufferView.buffer,
+			astBufferView.byteOffset,
+			astBufferView.byteLength
+		);
+		// Lazy AST nodes are created on demand and cached while the returned
+		// object lives. By making this a getter, we avoid keeping a reference to
+		// the full AST to conserve memory.
+		Object.defineProperty(this.info, 'ast', {
+			enumerable: true,
+			get: () => this.tryParseLazy(this.astBuffer)
+		});
+		this.ast = convertProgram(astBufferView, null, this.scope);
+		// A parse error is encoded as an AST node that convertProgram throws, and
+		// its buffer has no locations, so install them only after conversion.
+		primeSourcemapLocations(this.magicString, getSourcemapLocations(astBufferView));
 		timeEnd('generate ast', 3);
 	}
 
-	toJSON(): ModuleJSON {
+	toJSON(): CachedModule {
 		return {
-			ast: this.info.ast!,
+			astBuffer: this.astBuffer,
 			attributes: this.info.attributes,
 			code: this.info.code!,
 			customTransformCache: this.customTransformCache,
 			dependencies: Array.from(this.dependencies, getId),
 			id: this.id,
+			loadSourcemap: this.loadSourcemap,
 			meta: this.info.meta,
 			moduleSideEffects: this.info.moduleSideEffects,
 			originalCode: this.originalCode,
 			originalSourcemap: this.originalSourcemap,
+			rawId: this.rawId,
 			resolvedIds: this.resolvedIds,
 			safeVariableNames: this.info.safeVariableNames,
 			sourcemapChain: this.sourcemapChain,
@@ -1038,7 +1172,7 @@ export default class Module {
 			if (!declaration) {
 				return this.error(
 					logMissingExport(
-						importDescription.name,
+						unescapeExportName(importDescription.name),
 						this.id,
 						otherModule.id,
 						!!options?.missingButExportExists
@@ -1074,26 +1208,25 @@ export default class Module {
 	}
 
 	private addDynamicImport(node: ImportExpression) {
-		let argument: AstNode | string = node.sourceAstNode;
+		let argument: ast.Expression | string = node.sourceAstNode;
 		if (argument.type === NodeType.TemplateLiteral) {
-			if (
-				(argument as TemplateLiteralNode).quasis.length === 1 &&
-				typeof (argument as TemplateLiteralNode).quasis[0].value.cooked === 'string'
-			) {
-				argument = (argument as TemplateLiteralNode).quasis[0].value.cooked!;
+			if (argument.quasis.length === 1 && typeof argument.quasis[0].value.cooked === 'string') {
+				argument = argument.quasis[0].value.cooked!;
 			}
-		} else if (
-			argument.type === NodeType.Literal &&
-			typeof (argument as LiteralStringNode).value === 'string'
-		) {
-			argument = (argument as LiteralStringNode).value!;
+		} else if (argument.type === NodeType.Literal && typeof argument.value === 'string') {
+			argument = argument.value!;
 		}
-		this.dynamicImports.push({ argument, id: null, node });
+		this.dynamicImports.push({
+			argument,
+			attributes: getAttributesFromImportExpression(node),
+			node,
+			resolution: null
+		});
 	}
 
 	private assertUniqueExportName(name: string, nodeStart: number) {
 		if (this.exportDescriptions.has(name) || this.reexportDescriptions.has(name)) {
-			this.error(logDuplicateExportError(name), nodeStart);
+			this.error(logDuplicateExportError(unescapeExportName(name)), nodeStart);
 		}
 	}
 
@@ -1114,9 +1247,12 @@ export default class Module {
 			if (node.exported) {
 				// export * as name from './other'
 
-				const name = node.exported instanceof Literal ? node.exported.value : node.exported.name;
+				const name = escapeExportName(
+					node.exported instanceof Literal ? node.exported.value : node.exported.name
+				);
 				this.assertUniqueExportName(name, node.exported.start);
 				this.reexportDescriptions.set(name, {
+					attributes: getAttributesFromImportExportDeclaration(node.attributes),
 					localName: '*',
 					module: null as never, // filled in later,
 					source,
@@ -1124,8 +1260,19 @@ export default class Module {
 				});
 			} else {
 				// export * from './other'
-
-				this.exportAllSources.add(source);
+				const existingAttributesList = this.exportAllSourcesWithAttributesList.get(source);
+				const parsedAttributes = getAttributesFromImportExportDeclaration(node.attributes);
+				if (existingAttributesList) {
+					if (
+						!existingAttributesList.find(
+							attributes => !doAttributesDiffer(attributes, parsedAttributes)
+						)
+					) {
+						existingAttributesList.push(parsedAttributes);
+					}
+				} else {
+					this.exportAllSourcesWithAttributesList.set(source, [parsedAttributes]);
+				}
 			}
 		} else if (node.source instanceof Literal) {
 			// export { name } from './other'
@@ -1133,10 +1280,11 @@ export default class Module {
 			const source = node.source.value;
 			this.addSource(source, node);
 			for (const { exported, local, start } of node.specifiers) {
-				const name = exported instanceof Literal ? exported.value : exported.name;
+				const name = escapeExportName(exported instanceof Literal ? exported.value : exported.name);
 				this.assertUniqueExportName(name, start);
 				this.reexportDescriptions.set(name, {
-					localName: local instanceof Literal ? local.value : local.name,
+					attributes: getAttributesFromImportExportDeclaration(node.attributes),
+					localName: escapeExportName(local instanceof Literal ? local.value : local.name),
 					module: null as never, // filled in later,
 					source,
 					start
@@ -1167,7 +1315,9 @@ export default class Module {
 			for (const { local, exported } of node.specifiers) {
 				// except for reexports, local must be an Identifier
 				const localName = (local as Identifier).name;
-				const exportedName = exported instanceof Identifier ? exported.name : exported.value;
+				const exportedName = escapeExportName(
+					exported instanceof Identifier ? exported.name : exported.value
+				);
 				this.assertUniqueExportName(exportedName, exported.start);
 				this.exportDescriptions.set(exportedName, { identifier: null, localName });
 			}
@@ -1193,8 +1343,9 @@ export default class Module {
 							? '*'
 							: specifier.imported instanceof Identifier
 								? specifier.imported.name
-								: specifier.imported.value;
+								: escapeExportName(specifier.imported.value);
 			this.importDescriptions.set(localName, {
+				attributes: getAttributesFromImportExportDeclaration(node.attributes),
 				module: null as never, // filled in later
 				name,
 				phase: node.phase === 'source' ? 'source' : 'instance',
@@ -1205,8 +1356,8 @@ export default class Module {
 	}
 
 	private addImportSource(importSource: string): void {
-		if (importSource && !this.sourcesWithAttributes.has(importSource)) {
-			this.sourcesWithAttributes.set(importSource, EMPTY_OBJECT);
+		if (importSource) {
+			this.addSourceWithAttributes(importSource, EMPTY_OBJECT);
 		}
 	}
 
@@ -1217,28 +1368,28 @@ export default class Module {
 	private addLocationToLogProps(properties: RollupLog, pos: number): void {
 		properties.id = this.id;
 		properties.pos = pos;
-		let code = this.info.code;
-		const location = locate(code!, pos, { offsetLine: 1 });
-		if (location) {
-			let { column, line } = location;
-			try {
-				({ column, line } = getOriginalLocation(this.sourcemapChain, { column, line }));
-				code = this.originalCode;
-			} catch (error_: any) {
-				this.options.onLog(
-					LOGLEVEL_WARN,
-					logInvalidSourcemapForError(error_, this.id, column, line, pos)
-				);
-			}
-			augmentCodeLocation(properties, { column, line }, code!, this.id);
+		let code = this.info.code!;
+		const location = locate(code, pos, { offsetLine: 1 });
+		if (!location) return;
+		let mapped;
+		try {
+			mapped = getOriginalLocation(this.sourcemapChain, location);
+			if (mapped) code = this.originalCode!;
+		} catch (error_: any) {
+			this.options.onLog(
+				LOGLEVEL_WARN,
+				logInvalidSourcemapForError(error_, this.id, location.column, location.line, pos)
+			);
 		}
+		augmentCodeLocation(properties, mapped ?? location, code, this.id);
 	}
 
 	private addModulesToImportDescriptions(
 		importDescription: ReadonlyMap<string, ImportDescription | ReexportDescription>
 	): void {
 		for (const specifier of importDescription.values()) {
-			const { id } = this.resolvedIds[specifier.source];
+			const { id } =
+				this.resolvedIds[generateIdByRawIdAndAttributes(specifier.source, specifier.attributes)];
 			specifier.module = this.graph.modulesById.get(id)!;
 		}
 	}
@@ -1281,21 +1432,28 @@ export default class Module {
 		source: string,
 		declaration: ImportDeclaration | ExportNamedDeclaration | ExportAllDeclaration
 	) {
-		const parsedAttributes = getAttributesFromImportExportDeclaration(declaration.attributes);
-		const existingAttributes = this.sourcesWithAttributes.get(source);
-		if (existingAttributes) {
-			if (doAttributesDiffer(existingAttributes, parsedAttributes)) {
-				this.log(
-					LOGLEVEL_WARN,
-					logInconsistentImportAttributes(existingAttributes, parsedAttributes, source, this.id),
-					declaration.start
-				);
-			}
-		} else {
-			this.sourcesWithAttributes.set(source, parsedAttributes);
-		}
+		this.addSourceWithAttributes(
+			source,
+			getAttributesFromImportExportDeclaration(declaration.attributes)
+		);
 		if ((declaration as ImportDeclaration).phase === 'source') {
 			this.sourcePhaseSources.add(source);
+		}
+	}
+
+	private addSourceWithAttributes(source: string, attributes: Record<string, string>): void {
+		const existingAttributesList = this.sourcesWithAttributesList.get(source);
+		if (existingAttributesList) {
+			if (
+				!existingAttributesList.some(
+					existingAttributes =>
+						existingAttributes === attributes || !doAttributesDiffer(existingAttributes, attributes)
+				)
+			) {
+				existingAttributesList.push(attributes);
+			}
+		} else {
+			this.sourcesWithAttributesList.set(source, [attributes]);
 		}
 	}
 
@@ -1317,7 +1475,10 @@ export default class Module {
 		name: string,
 		importerForSideEffects: Module | undefined,
 		searchedNamesAndModules: Map<string, Set<Module | ExternalModule>> | undefined,
-		importChain: string[]
+		importChain: string[],
+		probe: boolean,
+		isExportAllSearch: boolean | undefined,
+		probeRoot: boolean | undefined
 	):
 		| [null]
 		| [
@@ -1344,7 +1505,8 @@ export default class Module {
 				copyNameToModulesMap(searchedNamesAndModules),
 				importChain,
 				sideEffectModules,
-				exportOrReexportModules
+				exportOrReexportModules,
+				probe
 			);
 
 			if (module instanceof ExternalModule || options?.indirectExternal) {
@@ -1377,16 +1539,20 @@ export default class Module {
 		if (foundExternalDeclarations.size > 0) {
 			const foundDeclarationList = [...foundExternalDeclarations];
 			const usedDeclaration = foundDeclarationList[0];
-			if (foundDeclarationList.length > 1) {
-				this.options.onLog(
-					LOGLEVEL_WARN,
-					logAmbiguousExternalNamespaces(
-						name,
-						this.id,
-						usedDeclaration.module.id,
-						foundDeclarationList.map(declaration => declaration.module.id)
-					)
-				);
+			if (foundDeclarationList.length > 1 && !this.warnedAmbiguousExternalNamespaces.has(name)) {
+				const ids = foundDeclarationList.map(declaration => declaration.module.id);
+				if (!probe || (!probeRoot && !isExportAllSearch)) {
+					this.warnedAmbiguousExternalNamespaces.add(name);
+					this.options.onLog(
+						LOGLEVEL_WARN,
+						logAmbiguousExternalNamespaces(name, this.id, usedDeclaration.module.id, ids)
+					);
+				} else {
+					this.probedSuppressedAmbiguities.set(name, {
+						ids,
+						usedModule: usedDeclaration.module.id
+					});
+				}
 			}
 			return [
 				usedDeclaration,
@@ -1402,15 +1568,14 @@ export default class Module {
 	includeAndGetAdditionalMergedNamespaces(): Variable[] {
 		const externalNamespaces = new Set<Variable>();
 		const syntheticNamespaces = new Set<Variable>();
+		for (const variable of this.getExternalNamespaceVariablesInExportOrder()) {
+			variable.includePath(UNKNOWN_PATH, createInclusionContext());
+			this.includedImports.add(variable);
+			externalNamespaces.add(variable);
+		}
 		for (const module of [this, ...this.exportAllModules]) {
-			if (module instanceof ExternalModule) {
-				const [externalVariable] = module.getVariableForExportName('*', {
-					importChain: [this.id]
-				});
-				externalVariable.includePath(UNKNOWN_PATH, createInclusionContext());
-				this.includedImports.add(externalVariable);
-				externalNamespaces.add(externalVariable);
-			} else if (module.info.syntheticNamedExports) {
+			if (module instanceof ExternalModule) continue;
+			if (module.info.syntheticNamedExports) {
 				const syntheticNamespace = module.getSyntheticNamespace();
 				syntheticNamespace.includePath(UNKNOWN_PATH, createInclusionContext());
 				this.includedImports.add(syntheticNamespace);
@@ -1473,9 +1638,9 @@ export default class Module {
 		this.exportDescriptions.set(name, MISSING_EXPORT_SHIM_DESCRIPTION);
 	}
 
-	private tryParse() {
+	private tryParseLazy(astBuffer: Uint8Array) {
 		try {
-			return parseAst(this.info.code!, { jsx: this.options.jsx !== false });
+			return deserializeLazyAst(astBuffer) as ast.LazyNode<ast.Program>;
 		} catch (error_: any) {
 			return this.error(logModuleParseError(error_, this.id), error_.pos);
 		}

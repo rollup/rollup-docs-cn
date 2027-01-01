@@ -1,7 +1,8 @@
 const assert = require('node:assert');
 const Module = require('node:module');
 const rollup = require('../../dist/rollup');
-const { loader } = require('../testHelpers.js');
+const { loader, expectError } = require('../testHelpers.js');
+const { serializeAst, deserializeAst, deserializeLazyAst } = require('../../dist/parseAst');
 
 describe('misc', () => {
 	it('avoids modification of options or their properties', () => {
@@ -429,7 +430,7 @@ console.log(x);
 			]
 		});
 		const {
-			output: [feature, subfeature, subsubfeature, main]
+			output: [main, feature, subfeature, subsubfeature]
 		} = await bundle.generate({
 			entryFileNames: `[name]`,
 			chunkFileNames: `[name]`,
@@ -458,7 +459,7 @@ console.log(x);
 		await bundle.generate({ format: 'es', exports: 'auto' });
 	});
 
-	it('should support `Symbol.asyncDispose` of the rollup bundle and set closed state to true', async () => {
+	it('supports `Symbol.asyncDispose` of the rollup bundle and set closed state to true', async () => {
 		const bundle = await rollup.rollup({
 			input: 'main.js',
 			plugins: [
@@ -540,10 +541,28 @@ console.log(x);
 		);
 	});
 
-	it('sets process.report.excludeNetwork=true during getReport() and restores the original value (non-Windows)', () => {
-		// On Windows, getReport() runs inside a spawnSync child process and cannot
-		// be intercepted by mocking process.report.getReport in the current process.
-		if (process.platform === 'win32') return;
+	for (const [arch, reportResult, expectedBinding, expectedProbes] of [
+		['arm64', null, 'win32-arm64-msvc', 0],
+		['x64', { status: 0, stdout: '{"osName":"Windows_NT"}' }, 'win32-x64-msvc', 1],
+		['x64', { status: 0, stdout: '{"osName":"MINGW32_NT-10.0"}' }, 'win32-x64-gnu', 1],
+		['x64', { status: 1 }, 'win32-x64-msvc', 1]
+	]) {
+		it(`selects ${expectedBinding} with ${expectedProbes} report probes (${reportResult?.stdout ?? 'no report'})`, () => {
+			let probes = 0;
+			assert.throws(
+				() =>
+					loadNativeWithError('win32', new Error(), arch, () => {
+						probes++;
+						return reportResult;
+					}),
+				{ message: new RegExp(`^Cannot find module @rollup/rollup-${expectedBinding}\\.`) }
+			);
+			assert.strictEqual(probes, expectedProbes);
+		});
+	}
+
+	it('sets process.report.excludeNetwork=true during libc detection and restores the original value', () => {
+		if (process.platform !== 'linux') return;
 		if (!('excludeNetwork' in process.report)) return;
 
 		const original = process.report.getReport.bind(process.report);
@@ -580,9 +599,44 @@ console.log(x);
 			delete require.cache[require.resolve('../../dist/native.js')];
 		}
 	});
+
+	it('serializes and deserializes parse error ASTs', async () => {
+		const serializedPanicAst = serializeAst({
+			type: 'ParseError',
+			message: 'This is a parse error',
+			start: 42,
+			end: 84
+		});
+		const expectedError = {
+			code: 'PARSE_ERROR',
+			message: 'This is a parse error',
+			pos: 42
+		};
+		await expectError(() => deserializeAst(serializedPanicAst), expectedError);
+		await expectError(() => deserializeLazyAst(serializedPanicAst), expectedError);
+	});
+
+	it('serializes and deserializes panic error ASTs', async () => {
+		const serializedPanicAst = serializeAst({
+			type: 'PanicError',
+			message: 'This is a panic error'
+		});
+		const expectedError = {
+			code: 'PARSE_ERROR',
+			message: 'This is a panic error',
+			pos: undefined
+		};
+		await expectError(() => deserializeAst(serializedPanicAst), expectedError);
+		await expectError(() => deserializeLazyAst(serializedPanicAst), expectedError);
+	});
 });
 
-function loadNativeWithError(platform, error) {
+function loadNativeWithError(
+	platform,
+	error,
+	arch = 'x64',
+	spawnSync = () => ({ status: 0, stdout: '{}' })
+) {
 	const nativeEntry = require.resolve('../../dist/native.js');
 	const cachedNativeModule = require.cache[nativeEntry];
 	const originalLoad = Module._load;
@@ -595,13 +649,13 @@ function loadNativeWithError(platform, error) {
 				}
 				case 'node:process': {
 					return {
-						arch: 'x64',
+						arch,
 						platform,
 						report: { getReport: () => ({ header: { glibcVersionRuntime: '2.36' } }) }
 					};
 				}
 				case 'node:child_process': {
-					return { spawnSync: () => ({ status: 0, stdout: '{}' }) };
+					return { spawnSync };
 				}
 				default: {
 					if (id.startsWith('@rollup/rollup-')) throw error;

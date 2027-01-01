@@ -41,22 +41,18 @@ import * as rollup from 'https://unpkg.com/@rollup/browser/dist/es/rollup.browse
 Rollup 允许你提供一个内存文件系统实现，该实现需要实现 NodeJS `fs` API 的至少一个子集，参见 [`fs`](../configuration-options/index.md#fs) 选项。这使得浏览器构建的行为非常类似于 NodeJS 构建，甚至允许你使用某些依赖于文件系统的插件，前提是它们只能通过 [`this.fs`](../plugin-development/index.md#this-fs) 插件上下文属性访问它。下面是一个使用 [`memfs`](https://www.npmjs.com/package/memfs) 的示例：
 
 ```js twoslash
-/** @type {import('rollup')} */
-var rollup;
-// ---cut---
 import { rollup } from '@rollup/browser';
 import { Volume } from 'memfs';
 
 const vol = Volume.fromJSON({
-	'/main.js': "import foo from 'foo.js'; console.log(foo);",
+	'/main.js': "import foo from './foo.js'; console.log(foo);",
 	'/foo.js': 'export default 42;'
 });
 
-rollup
-	.rollup({
-		input: '/main.js',
-		fs: vol.promises
-	})
+rollup({
+	input: '/main.js',
+	fs: vol.promises
+})
 	.then(bundle => bundle.generate({ format: 'es' }))
 	.then(({ output }) => console.log(output[0].code));
 ```

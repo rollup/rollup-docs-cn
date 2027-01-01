@@ -8,7 +8,13 @@ title: 故障排除
 
 如果你遇到困难，请尝试在 [Rollup Discord](https://is.gd/rollup_chat) 上讨论该问题或将问题发布到 [Stackoverflow](https://stackoverflow.com/questions/tagged/rollupjs). 如果你发现了 bug，或者 Rollup 不能满足你的需求，可以尝试提 [issue](https://github.com/rollup/rollup/issues)。最后，你可以尝试在 Twitter 上联系 [@RollupJS](https://twitter.com/RollupJS) 。
 
+<<<<<<< HEAD
 ## 避免使用 `eval` {#avoiding-eval}
+=======
+If you use Rollup to build code that you did not write yourself, see [Security](../security/index.md) for what Rollup does and does not guarantee and how to protect the build environment.
+
+## Avoiding `eval`
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 你可能已经了解到在某些人看来“`eval` 是邪恶的”。但它对 Rollup 尤其有害，因为它的工作方式——不像其他将每个模块包装在函数中的模块打包器，Rollup 将所有代码放在同一个作用域内。
 
@@ -46,7 +52,18 @@ var eval2 = eval;
 
 Rollup 的静态分析将随着时间的推移而改进，但它永远不会在所有情况下都是完美的——这就是 JavaScript。
 
+<<<<<<< HEAD
 ## Error: "[name] is not exported by [module]" {#error-name-is-not-exported-by-module}
+=======
+## Rollup asks for `@rollup/plugin-json` but my code does not import JSON
+
+Check the file path and line number in the error. A dependency can load JSON even if your entry point only imports JavaScript. For example, if you import a CommonJS package that calls `require('./settings.json')`, Rollup may report a parse error in `node_modules/your-package/settings.json` while processing the package's JavaScript file.
+
+- To bundle the JSON, [install and configure `@rollup/plugin-json`](../tutorial/index.md#using-plugins). If you already use it, check that its `include` and `exclude` patterns allow the file shown in the error.
+- If the dependency will be installed at runtime, you can instead mark the package as [`external`](../configuration-options/index.md#external), for example `external: ['your-package']`. Rollup then leaves the package import in the output and does not follow it to the JSON file.
+
+## Error: "[name] is not exported by [module]"
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 偶尔你会看见这样一条错误信息：
 
@@ -62,7 +79,13 @@ Rollup 的静态分析将随着时间的推移而改进，但它永远不会在�
 
 偶尔也有正当的理由让 `this` 有别的意思。如果你在你的包中遇到错误，你可以使用 `options.context` 和 `options.moduleContext` 来改变这种行为。
 
+<<<<<<< HEAD
 ## Warning: "Sourcemap is likely to be incorrect" {#warning-sourcemap-is-likely-to-be-incorrect}
+=======
+If a compiler generates a top-level `this` reference and its sourcemap marks that line as unmapped, Rollup shows the warning at its location in the transformed code.
+
+## Warning: "Sourcemap is likely to be incorrect"
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
 
 如果你为你的包（`sourcemap: true` 或 `sourcemap: 'inline'`）生成了一个 sourcemap，但你使用了一个或多个转换代码的插件，而没有生成转换所需的 sourcemap，你会看到这个警告。
 
@@ -95,24 +118,19 @@ export default {
 
 有些模块，如 `events` 或 `util`，是内置在 Node.js 中的。如果你想要包含它们（例如，让你的包在浏览器中运行），你可能需要使用 [rollup-plugin-polyfill-node](https://github.com/FredKSchott/rollup-plugin-polyfill-node)
 
+<<<<<<< HEAD
 ## Error: "EMFILE: too many open files" {#error-emfile-too-many-open-files}
 
 对于大型项目，在 macOS 上以监视模式运行 Rollup 时可能会遇到 EMFILE 错误。如果你遇到这种情况，禁用 FSEvents 可能会消除问题：
+=======
+## Warning: "Missing shims for Node.js built-ins"
 
-```js twoslash
-// rollup.config.js
-// ---cut-start---
-/** @type {import('rollup').RollupOptions} */
-// ---cut-end---
-export default {
-	/* ..., */
-	watch: {
-		chokidar: {
-			useFsEvents: false
-		}
-	}
-};
-```
+For AMD, IIFE, and UMD output, Rollup warns when a Node.js built-in remains external. If you are targeting browsers, check whether the dependency provides a browser entry. For example, a package could import `node:path` in its Node.js entry but not in its browser entry.
+>>>>>>> f7aa88266b76c439a5f113999375121c1c7100e8
+
+If the package declares a browser entry in `package.json`, try `nodeResolve({ browser: true })` with `@rollup/plugin-node-resolve` before adding a polyfill. This selects the browser entry but does not supply Node.js APIs by itself.
+
+If the selected code still imports a Node.js built-in, use a browser-compatible dependency or a polyfill for that API, if one is available.
 
 ## Error: JavaScript heap out of memory {#error:-javascript-heap-out-of-memory}
 

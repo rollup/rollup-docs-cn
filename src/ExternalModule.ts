@@ -1,6 +1,7 @@
 import ExternalVariable from './ast/variables/ExternalVariable';
 import type { CustomPluginOptions, ModuleInfo, NormalizedInputOptions } from './rollup/types';
 import { EMPTY_ARRAY } from './utils/blank';
+import { unescapeExportName } from './utils/exportNames';
 import { getNewSet, getOrCreate } from './utils/getOrCreate';
 import { cacheObjectGetters } from './utils/getter';
 import { makeLegal } from './utils/identifierHelpers';
@@ -25,12 +26,17 @@ export default class ExternalModule {
 	constructor(
 		private readonly options: NormalizedInputOptions,
 		public readonly id: string,
+		public readonly rawId: string,
 		moduleSideEffects: boolean | 'no-treeshake',
 		meta: CustomPluginOptions,
 		public readonly renormalizeRenderPath: boolean,
 		attributes: Record<string, string>
 	) {
-		this.suggestedVariableName = makeLegal(id.split(/[/\\]/).pop()!);
+		const nameAttributes = new URLSearchParams(attributes);
+		nameAttributes.sort();
+		const attributesString = nameAttributes.toString();
+		const attributesSuffix = attributesString ? `?${attributesString}` : '';
+		this.suggestedVariableName = makeLegal(`${rawId.split(/[/\\]/).pop()!}${attributesSuffix}`);
 
 		const { importers, dynamicImporters } = this;
 		this.info = {
@@ -58,6 +64,7 @@ export default class ExternalModule {
 			isIncluded: null,
 			meta,
 			moduleSideEffects,
+			rawId,
 			safeVariableNames: null,
 			syntheticNamedExports: false
 		};
@@ -69,14 +76,22 @@ export default class ExternalModule {
 
 	getVariableForExportName(
 		name: string,
-		{ importChain }: { importChain: string[] }
+		{ importChain, probe = false }: { importChain: string[]; probe?: boolean }
 	): [variable: ExternalVariable] {
 		const declaration = this.declarations.get(name);
-		for (const module of importChain) {
-			getOrCreate(this.importersByExportedName, name, getNewSet).add(module);
+		if (!probe) {
+			for (const module of importChain) {
+				getOrCreate(this.importersByExportedName, name, getNewSet).add(module);
+			}
+			if (declaration) {
+				declaration.probed = false;
+				return [declaration];
+			}
+		} else if (declaration) {
+			return [declaration];
 		}
-		if (declaration) return [declaration];
 		const externalVariable = new ExternalVariable(this, name);
+		externalVariable.probed = probe;
 
 		this.declarations.set(name, externalVariable);
 		this.exportedVariables.set(externalVariable, name);
@@ -97,7 +112,11 @@ export default class ExternalModule {
 		const unused = [...this.declarations]
 			.filter(
 				([name, declaration]) =>
-					name !== '*' && !declaration.included && !this.reexported && !declaration.referenced
+					name !== '*' &&
+					!declaration.included &&
+					!declaration.probed &&
+					!this.reexported &&
+					!declaration.referenced
 			)
 			.map(([name]) => name);
 
@@ -112,6 +131,9 @@ export default class ExternalModule {
 			}
 		}
 		const importersArray = [...importersSet];
-		this.options.onLog(LOGLEVEL_WARN, logUnusedExternalImports(this.id, unused, importersArray));
+		this.options.onLog(
+			LOGLEVEL_WARN,
+			logUnusedExternalImports(this.id, unused.map(unescapeExportName), importersArray)
+		);
 	}
 }
